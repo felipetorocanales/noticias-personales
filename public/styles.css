@@ -3517,6 +3517,7 @@ body {
   padding: 5px 12px;
   border-radius: 3px;
   cursor: pointer;
+  text-decoration: none;
   transition: background-color 0.16s ease, color 0.16s ease;
   white-space: nowrap;
 }
@@ -4468,6 +4469,12 @@ body {
   .mode-switch-btn {
     flex: 1;
     justify-content: center;
+    padding: 5px 6px;
+    font-size: 0.76rem;
+    gap: 4px;
+  }
+  .mode-switch-badge {
+    display: none;
   }
   .lupa-controls-bar {
     grid-template-columns: 1fr;

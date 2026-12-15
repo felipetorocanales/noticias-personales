@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+    if (window.location.hostname.includes("noticias-personales-cl")) {
+      window.location.replace("https://pulso-independiente.web.app" + window.location.pathname + window.location.search + window.location.hash);
+    }
+  </script>
+  <link rel="canonical" href="https://pulso-independiente.web.app/humor" />
+  <meta property="og:url" content="https://pulso-independiente.web.app/humor" />
+  <meta property="og:site_name" content="Pulso Independiente" />
+  <meta property="og:title" content="Pulso Humor | Memes & Clips estilo Jaidefinichon — Cero Ruido" />
+  <meta property="og:description" content="Humor rápido, fresco y sin repeticiones desde Jaidefinichon, comunidades chilenas y fuentes globales. Cero gurús, cero sadposting, cero basura IA." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#17181a" />
+  <link rel="icon" type="image/png" href="/pulso_avatar_monogram.png" />
+  <link rel="apple-touch-icon" href="/pulso_avatar_monogram.png" />
+  <link rel="manifest" href="/humor-manifest.json" />
+  <title>Pulso Humor | Memes & Clips estilo Jaidefinichon — Cero Ruido</title>
+  <meta name="description" content="Agregador de humor rápido y fresco estilo Jaidefinichon sin repeticiones ni toxicidad de algoritmos. Fuentes chilenas, latinas y globales." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/humor.css?v=1.0.0" />
+</head>
+<body>
+  <h1 class="sr-only">Pulso Humor — Agregador de memes y clips rápidos estilo Jaidefinichon sin ruido ni repeticiones</h1>
+
+  <!-- Sticky Minimalist Header -->
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <a href="/" class="brand-logo" id="brandLogoHome">PULSO<span class="brand-dot">.</span></a>
+        <span class="brand-tagline">HUMOR · CERO RUIDO</span>
+      </div>
+
+      <!-- Cross-page Navigation Switcher -->
+      <nav class="header-mode-switch" aria-label="Secciones principales">
+        <a href="/" class="mode-switch-btn" id="navModeNewsLink">
+          <span>📰</span>
+          <span>Noticias</span>
+        </a>
+        <a href="/?mode=lupa" class="mode-switch-btn mode-switch-btn--lupa" id="navModeLupaLink">
+          <span>🔍</span>
+          <span>Lupa</span>
+        </a>
+        <a href="/humor" class="mode-switch-btn mode-switch-btn--humor active" id="navModeHumorLink" aria-current="page">
+          <span>😂</span>
+          <span>Humor</span>
+        </a>
+      </nav>
+
+      <!-- Action Buttons -->
+      <div class="header-actions">
+        <button type="button" class="btn-icon-nav" id="reloadHumorBtn" title="Buscar memes nuevos ahora" aria-label="Actualizar humor">🔄</button>
+        <button type="button" class="btn-icon-nav btn-icon-shield" id="shieldModalBtn" title="Escudo Cero Ruido" aria-label="Escudo Cero Ruido">
+          <span>🛡️</span>
+          <span class="icon-badge hidden" id="shieldBlockedBadge">0</span>
+        </button>
+        <button type="button" class="btn-icon-nav" id="sourcesModalBtn" title="Fuentes e historial de vistos" aria-label="Fuentes e historial">📡</button>
+        <button type="button" class="btn-icon-nav" id="searchToggleBtn" title="Buscar memes por palabra o fuente" aria-label="Buscar">🔍</button>
+        <button type="button" class="btn-icon-nav" id="themeToggleBtn" title="Cambiar tema" aria-label="Cambiar tema">☀️</button>
+      </div>
+    </div>
+
+    <!-- Collapsible Search Drawer -->
+    <div class="search-drawer hidden" id="searchDrawer">
+      <div class="container search-drawer-inner">
+        <input
+          type="search"
+          id="humorSearchInput"
+          placeholder="Buscar por texto, fuente o categoría..."
+          autocomplete="off"
+        />
+        <button type="button" class="clear-search-btn hidden" id="clearSearchBtn" title="Limpiar">✕</button>
+        <button type="button" class="btn-close-search" id="closeSearchBtn" title="Cerrar búsqueda">✕</button>
+      </div>
+    </div>
+
+    <!-- Dual Filter Bars -->
+    <div class="filters-section" aria-label="Filtros de humor">
+      <div class="container filters-wrapper">
+        <div class="filters-main-bar" id="humorMainFiltersBar" role="tablist" aria-label="Modo de visualización"></div>
+        <div class="filters-sub-bar" id="humorCategoryFiltersBar" role="tablist" aria-label="Categorías de humor"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating New Memes Banner -->
+  <div class="fresh-memes-banner" id="freshMemesBanner" aria-live="polite">
+    <button type="button" class="btn-fresh-memes" id="applyFreshMemesBtn">
+      <span>✨ Nuevos memes disponibles</span>
+      <span class="fresh-count-pill" id="freshMemesCount">+0</span>
+    </button>
+  </div>
+
+  <!-- Main Content -->
+  <main class="container humor-main">
+    <!-- Compact Control & Status Strip -->
+    <div class="humor-status-bar" id="humorStatusBar">
+      <div class="status-bar-left">
+        <span class="status-unseen-text" id="statusSummaryText">Cargando memes...</span>
+        <span class="status-meta-sep" aria-hidden="true">·</span>
+        <span class="status-updated-text" id="statusUpdatedText">—</span>
+      </div>
+      <div class="status-bar-actions">
+        <button type="button" class="btn-pill-action hidden" id="flushSessionSeenBtn" title="Ocultar los memes que acabas de ver en esta sesión">
+          <span>🧹</span>
+          <span id="flushSessionSeenLabel">Ocultar recién vistos</span>
+        </button>
+        <button type="button" class="btn-pill-action" id="shuffleBtn" title="Mezclar orden actual">
+          <span>🎲</span>
+          <span>Mezclar</span>
+        </button>
+        <button type="button" class="btn-pill-action btn-layout-toggle" id="layoutToggleBtn" title="Alternar vista 1 o 2 columnas en escritorio">
+          <span>▥</span>
+          <span id="layoutToggleLabel">2 col</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Deep Link Pinned Card Slot -->
+    <div id="deepLinkBannerContainer"></div>
+
+    <!-- Vertical Meme Stream -->
+    <div class="humor-stream" id="humorStreamContainer" aria-live="polite">
+      <div class="stream-loading-state">
+        <div class="reader-spinner"></div>
+        <span>Cargando dosis de humor sin ruido...</span>
+      </div>
+    </div>
+
+    <!-- Infinite Scroll Sentinel -->
+    <div id="humorScrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-clean">
+      <p>Pulso Humor · Curado cada 30 min desde Jaidefinichon, comunidades chilenas y fuentes globales · Cero gurús, cero sadposting, cero IA basura</p>
+    </div>
+  </footer>
+
+  <!-- MODAL 1: Lightbox for Images, GIFs & Clips -->
+  <div class="modal-backdrop modal-backdrop-lightbox hidden" id="humorLightboxModal" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="lightbox-dialog">
+      <div class="lightbox-topbar">
+        <div class="lightbox-meta" id="lightboxMeta"></div>
+        <div class="lightbox-topbar-actions">
+          <button type="button" class="btn-lightbox-nav" id="lightboxPrevBtn" title="Anterior (←)" aria-label="Meme anterior">‹</button>
+          <button type="button" class="btn-lightbox-nav" id="lightboxNextBtn" title="Siguiente (→)" aria-label="Siguiente meme">›</button>
+          <button type="button" class="modal-close-btn" data-close-modal="humorLightboxModal" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
+        </div>
+      </div>
+      <div class="lightbox-media-stage" id="lightboxMediaStage"></div>
+      <div class="lightbox-footer">
+        <p class="lightbox-caption" id="lightboxTitle"></p>
+        <div class="lightbox-footer-actions">
+          <button type="button" class="btn-card-action" id="lightboxSaveBtn">🔖 Guardar</button>
+          <button type="button" class="btn-card-action" id="lightboxSeenBtn">✓ Marcar visto</button>
+          <button type="button" class="btn-card-action" id="lightboxShareBtn">📤 Compartir</button>
+          <a class="btn-primary-sm" id="lightboxOriginalLink" href="#" target="_blank" rel="noopener noreferrer">Fuente original ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Escudo Cero Ruido -->
+  <div class="modal-backdrop hidden" id="humorShieldModal" role="dialog" aria-modal="true" aria-labelledby="shieldModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="shieldModalTitle">🛡️ Escudo Cero Ruido</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="humorShieldModal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          Filtramos automáticamente sermones de <strong>gurús / autoayuda</strong>, <strong>sadposting / depresión</strong>, contenido <strong>NSFW / hipersexualizado</strong>, <strong>basura IA (AI slop)</strong> y <strong>política o spam</strong>.
+        </p>
+
+        <div class="shield-stats-row">
+          <div class="shield-stat">
+            <span class="shield-stat-val" id="shieldBlockedCountVal">0</span>
+            <span class="shield-stat-lbl">Publicaciones bloqueadas en el ciclo</span>
+          </div>
+          <div class="shield-stat">
+            <span class="shield-stat-val" id="shieldRulesCountVal">5</span>
+            <span class="shield-stat-lbl">Categorías de ruido bloqueadas</span>
+          </div>
+        </div>
+
+        <div class="custom-filter-section">
+          <h3>Bloquear palabra o tema extra en tu navegador</h3>
+          <form id="addCustomBlockForm" class="inline-form">
+            <input type="text" id="customBlockInput" placeholder="Ej: spoiler, crypto, gym..." required />
+            <button type="submit" class="btn-primary">Bloquear</button>
+          </form>
+          <div class="custom-words-list" id="customBlockedWordsList"></div>
+        </div>
+
+        <div class="blocked-log-section">
+          <h3>Reglas activas por defecto</h3>
+          <div class="default-tags-cloud" id="defaultNoiseGroupsCloud"></div>
+        </div>
+
+        <div class="blocked-log-section">
+          <h3>Últimas publicaciones interceptadas</h3>
+          <ul class="blocked-examples-list" id="blockedExamplesList"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Fuentes e Historial de Vistos -->
+  <div class="modal-backdrop hidden" id="humorSourcesModal" role="dialog" aria-modal="true" aria-labelledby="sourcesModalTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="sourcesModalTitle">📡 Fuentes e Historial Sin Repeticiones</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="humorSourcesModal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="history-control-box">
+          <div class="history-info">
+            <strong id="seenHistoryCountText">0 memes marcados como vistos</strong>
+            <p>Todo lo que miras en pantalla se guarda localmente en tu navegador para no repetirse en futuras visitas.</p>
+          </div>
+          <button type="button" class="btn-danger-outline" id="resetSeenHistoryBtn">Reiniciar historial de vistos</button>
+        </div>
+
+        <div class="sources-modal-subheader">
+          <h3>Fuentes activas (actualización cada 30 min)</h3>
+          <span class="sources-active-pill" id="sourcesSummaryPill">0 activas</span>
+        </div>
+
+        <div class="sources-directory-grid" id="humorSourcesGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toastMessage" class="toast-popup hidden" role="status" aria-live="polite"></div>
+
+  <script src="/humor.js?v=1.0.0" defer></script>
+</body>
+</html>
