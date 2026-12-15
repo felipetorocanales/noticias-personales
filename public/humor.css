@@ -509,9 +509,34 @@ textarea {
   border-radius: 999px;
 }
 
+body.mode-horizontal {
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+body.mode-horizontal .app-header {
+  flex-shrink: 0;
+}
+
+body.mode-horizontal .site-footer {
+  display: none;
+}
+
 .humor-main {
   padding-top: 14px;
   padding-bottom: 56px;
+}
+
+body.mode-horizontal .humor-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0 10px;
+  max-width: 100%;
+  width: 100%;
 }
 
 .humor-status-bar {
@@ -522,16 +547,53 @@ textarea {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 8px 12px;
+  padding: 8px 12px 10px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   font-size: 0.78rem;
   color: var(--text-secondary);
+  position: relative;
+  overflow: hidden;
 }
 
-.humor-status-bar.wide-mode {
-  max-width: 1120px;
+body.mode-horizontal .humor-status-bar {
+  flex-shrink: 0;
+  max-width: 720px;
+  width: calc(100% - 20px);
+  margin: 0 auto 10px;
+}
+
+.deck-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--border-subtle);
+}
+
+body:not(.mode-horizontal) .deck-progress-track,
+body:not(.mode-horizontal) .deck-counter-pill {
+  display: none;
+}
+
+.deck-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent-high);
+  transition: width 0.2s ease;
+}
+
+.deck-counter-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-btn);
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
 }
 
 .status-bar-left {
@@ -591,15 +653,72 @@ textarea {
   border-color: var(--accent-high-border);
 }
 
-@media (max-width: 959px) {
-  .btn-layout-toggle {
+/* ==========================================================================
+   STAGE & MEME STREAM (Horizontal Deck Default + Optional Vertical Mode)
+   ========================================================================== */
+
+.humor-stage {
+  position: relative;
+  width: 100%;
+}
+
+body.mode-horizontal .humor-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.deck-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 1.6rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease, opacity 0.16s ease;
+  user-select: none;
+}
+
+.deck-nav-prev {
+  left: 18px;
+}
+
+.deck-nav-next {
+  right: 18px;
+}
+
+.deck-nav-btn:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--accent-high);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.deck-nav-btn:disabled {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+body:not(.mode-horizontal) .deck-nav-btn {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .deck-nav-btn {
     display: none;
   }
 }
-
-/* ==========================================================================
-   MEME STREAM & CARDS (Jaidefinichon-inspired Centered Stream)
-   ========================================================================== */
 
 .humor-stream {
   max-width: 640px;
@@ -609,14 +728,34 @@ textarea {
   gap: 20px;
 }
 
-@media (min-width: 960px) {
-  .humor-stream.layout-masonry {
-    max-width: 1120px;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
-    align-items: start;
-  }
+.humor-stream.mode-vertical {
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.humor-stream.mode-horizontal {
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 18px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px calc(50vw - min(340px, 42vw));
+}
+
+.humor-stream.mode-horizontal::-webkit-scrollbar {
+  display: none;
 }
 
 .meme-card {
@@ -626,6 +765,74 @@ textarea {
   overflow: hidden;
   box-shadow: var(--shadow-card);
   transition: opacity 0.22s ease, transform 0.22s ease, border-color 0.16s ease;
+}
+
+.humor-stream.mode-horizontal .meme-card {
+  flex: 0 0 min(680px, 84vw);
+  height: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  opacity: 0.46;
+  transform: scale(0.95);
+  transition: opacity 0.24s ease, transform 0.24s ease, border-color 0.16s ease;
+}
+
+.humor-stream.mode-horizontal .meme-card.is-active-slide {
+  opacity: 1;
+  transform: scale(1);
+  border-color: var(--border-strong);
+}
+
+.humor-stream.mode-horizontal .meme-card:not(.is-active-slide) {
+  cursor: pointer;
+}
+
+.humor-stream.mode-horizontal .meme-card-header,
+.humor-stream.mode-horizontal .meme-card-title,
+.humor-stream.mode-horizontal .meme-card-footer {
+  flex-shrink: 0;
+}
+
+.humor-stream.mode-horizontal .meme-card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 0;
+  margin: 8px 14px;
+  font-size: 0.94rem;
+}
+
+.humor-stream.mode-horizontal .meme-media-frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 4px;
+}
+
+.humor-stream.mode-horizontal .meme-media-frame img,
+.humor-stream.mode-horizontal .meme-media-frame video {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.humor-stream.mode-horizontal .scroll-sentinel {
+  flex: 0 0 24px;
+  height: 100%;
+  margin: 0;
+}
+
+.humor-stream.mode-horizontal .empty-state,
+.humor-stream.mode-horizontal .stream-loading-state {
+  flex: 0 0 min(560px, 88vw);
+  margin: auto;
+  align-self: center;
 }
 
 .meme-card:hover {
@@ -1402,17 +1609,18 @@ textarea {
 }
 
 /* Mobile Responsive */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .container {
     padding: 0 10px;
   }
   .header-inner {
     flex-wrap: wrap;
-    padding: 8px 10px;
-    gap: 8px;
+    padding: 6px 10px;
+    gap: 6px;
+    min-height: 44px;
   }
   .brand-logo {
-    font-size: 1.55rem;
+    font-size: 1.48rem;
   }
   .header-mode-switch {
     order: 3;
@@ -1422,33 +1630,89 @@ textarea {
   .mode-switch-btn {
     flex: 1;
     justify-content: center;
-    padding: 5px 8px;
-    font-size: 0.78rem;
+    padding: 4px 6px;
+    font-size: 0.76rem;
   }
   .btn-icon-nav {
-    width: 32px;
-    height: 32px;
-    font-size: 0.88rem;
+    width: 31px;
+    height: 31px;
+    font-size: 0.86rem;
+  }
+  .filters-section {
+    padding: 4px 0 6px;
+  }
+  .filters-wrapper {
+    gap: 4px;
+  }
+  .filter-main-btn {
+    padding: 5px 10px;
+    font-size: 0.69rem;
+  }
+  .filter-topic-btn {
+    padding: 3px 8px;
+    font-size: 0.65rem;
+  }
+  body.mode-horizontal .humor-main {
+    padding: 6px 0 8px;
   }
   .humor-status-bar {
-    padding: 7px 10px;
-    font-size: 0.74rem;
+    padding: 6px 10px 8px;
+    font-size: 0.72rem;
+    gap: 6px;
+    margin-bottom: 6px;
   }
-  .humor-stream {
+  .humor-stream.mode-vertical {
     gap: 16px;
   }
+  .humor-stream.mode-horizontal {
+    padding: 2px 5vw;
+    gap: 10px;
+  }
+  .humor-stream.mode-horizontal .meme-card {
+    flex: 0 0 90vw;
+    opacity: 0.82;
+    transform: scale(0.97);
+  }
+  .humor-stream.mode-horizontal .meme-card.is-active-slide {
+    opacity: 1;
+    transform: scale(1);
+  }
   .meme-card-header {
-    padding: 9px 11px;
+    padding: 8px 11px;
   }
   .meme-card-footer {
-    padding: 8px 10px;
+    padding: 6px 8px;
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .meme-actions-left {
+    gap: 4px;
+    flex-wrap: nowrap;
+    min-width: 0;
   }
   .btn-card-action {
-    min-height: 36px;
-    padding: 6px 10px;
-    font-size: 0.77rem;
+    min-height: 31px;
+    padding: 4px 7px;
+    font-size: 0.71rem;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .btn-external-link {
+    padding: 4px 5px;
+    font-size: 0.68rem;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .shield-stats-row {
     grid-template-columns: 1fr;
   }
+}
+
+body.mode-horizontal .deep-link-banner {
+  flex-shrink: 0;
+  max-width: 720px;
+  width: calc(100% - 20px);
+  margin: 0 auto 6px;
+  padding: 7px 12px;
+  font-size: 0.8rem;
 }

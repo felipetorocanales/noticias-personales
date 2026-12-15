@@ -24,9 +24,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/humor.css?v=1.0.0" />
+  <link rel="stylesheet" href="/humor.css?v=2.0.0" />
 </head>
-<body>
+<body class="mode-horizontal">
   <h1 class="sr-only">Pulso Humor — Agregador de memes y clips rápidos estilo Jaidefinichon sin ruido ni repeticiones</h1>
 
   <!-- Sticky Minimalist Header -->
@@ -102,6 +102,7 @@
     <!-- Compact Control & Status Strip -->
     <div class="humor-status-bar" id="humorStatusBar">
       <div class="status-bar-left">
+        <span class="deck-counter-pill" id="deckCounterPill">1 / —</span>
         <span class="status-unseen-text" id="statusSummaryText">Cargando memes...</span>
         <span class="status-meta-sep" aria-hidden="true">·</span>
         <span class="status-updated-text" id="statusUpdatedText">—</span>
@@ -115,26 +116,31 @@
           <span>🎲</span>
           <span>Mezclar</span>
         </button>
-        <button type="button" class="btn-pill-action btn-layout-toggle" id="layoutToggleBtn" title="Alternar vista 1 o 2 columnas en escritorio">
-          <span>▥</span>
-          <span id="layoutToggleLabel">2 col</span>
+        <button type="button" class="btn-pill-action" id="viewModeToggleBtn" title="Alternar entre tarjetas horizontales y scroll vertical">
+          <span id="viewModeToggleIcon">↕</span>
+          <span id="viewModeToggleLabel">Vertical</span>
         </button>
+      </div>
+      <div class="deck-progress-track" id="deckProgressTrack" aria-hidden="true">
+        <div class="deck-progress-fill" id="deckProgressFill"></div>
       </div>
     </div>
 
     <!-- Deep Link Pinned Card Slot -->
     <div id="deepLinkBannerContainer"></div>
 
-    <!-- Vertical Meme Stream -->
-    <div class="humor-stream" id="humorStreamContainer" aria-live="polite">
-      <div class="stream-loading-state">
-        <div class="reader-spinner"></div>
-        <span>Cargando dosis de humor sin ruido...</span>
+    <!-- Horizontal / Vertical Stage -->
+    <div class="humor-stage" id="humorStage">
+      <button type="button" class="deck-nav-btn deck-nav-prev" id="deckPrevBtn" aria-label="Meme anterior" title="Anterior (←)">‹</button>
+      <div class="humor-stream mode-horizontal" id="humorStreamContainer" aria-live="polite">
+        <div class="stream-loading-state">
+          <div class="reader-spinner"></div>
+          <span>Cargando dosis de humor sin ruido...</span>
+        </div>
+        <div id="humorScrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>
       </div>
+      <button type="button" class="deck-nav-btn deck-nav-next" id="deckNextBtn" aria-label="Siguiente meme" title="Siguiente (→)">›</button>
     </div>
-
-    <!-- Infinite Scroll Sentinel -->
-    <div id="humorScrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>
   </main>
 
   <footer class="site-footer">
@@ -241,6 +247,6 @@
   <!-- Toast notification -->
   <div id="toastMessage" class="toast-popup hidden" role="status" aria-live="polite"></div>
 
-  <script src="/humor.js?v=1.0.0" defer></script>
+  <script src="/humor.js?v=2.0.0" defer></script>
 </body>
 </html>

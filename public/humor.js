@@ -1,4 +1,4 @@
-// Pulso Humor — Agregador estilo Jaidefinichon sin ruido ni repeticiones
+// Pulso Humor — Agregador estilo Jaidefinichon sin ruido ni repeticiones (Deck Horizontal por defecto)
 
 const CANONICAL_HUMOR_URL = "https://pulso-independiente.web.app/humor";
 const STORAGE_KEYS = {
@@ -7,7 +7,7 @@ const STORAGE_KEYS = {
   saved: "pulso_humor_saved_v1",
   customBlocked: "pulso_humor_custom_blocked",
   disabledSources: "pulso_humor_disabled_sources",
-  layout: "pulso_humor_layout"
+  viewMode: "pulso_humor_view_mode"
 };
 const MAX_SEEN_HISTORY = 3000;
 const BATCH_SIZE = 20;
@@ -151,7 +151,8 @@ const state = {
   mainFilter: "unseen",
   categoryFilter: "all",
   searchQuery: "",
-  layout: localStorage.getItem(STORAGE_KEYS.layout) === "masonry" ? "masonry" : "stream",
+  viewMode: localStorage.getItem(STORAGE_KEYS.viewMode) === "vertical" ? "vertical" : "horizontal",
+  activeSlideIndex: 0,
   seenOrdered: initialSeenList,
   seenIds: new Set(initialSeenList),
   sessionSeenIds: new Set(),
@@ -166,6 +167,7 @@ const state = {
   userMuted: true,
   pendingFreshPayload: null,
   targetMemeId: new URLSearchParams(window.location.search).get("m"),
+  deepLinkItem: null,
   archiveItems: null
 };
 
@@ -173,6 +175,11 @@ let seenObserver = null;
 let videoObserver = null;
 let sentinelObserver = null;
 const seenHoverTimers = new Map();
+let lastWheelStepTs = 0;
+
+function isHorizontal() {
+  return state.viewMode === "horizontal";
+}
 
 function escapeHtml(str) {
   if (!str) return "";
@@ -316,11 +323,20 @@ function getEligibleItems(ignoreMainFilter = false) {
 
   if (ignoreMainFilter) return list;
 
-  return list.filter((item) => {
+  let filtered = list.filter((item) => {
     if (!matchesMainFilter(item, state.mainFilter)) return false;
     if (state.categoryFilter !== "all" && item.category !== state.categoryFilter) return false;
     return true;
   });
+
+  if (state.deepLinkItem) {
+    filtered = [
+      state.deepLinkItem,
+      ...filtered.filter((it) => it.id !== state.deepLinkItem.id)
+    ];
+  }
+
+  return filtered;
 }
 
 function matchesMainFilter(item, filterId) {
@@ -390,12 +406,61 @@ function renderFilterBars() {
   }
 }
 
+function updateDeckControls() {
+  const total = state.currentVisibleList.length;
+  if (total === 0) {
+    state.activeSlideIndex = 0;
+  } else {
+    state.activeSlideIndex = Math.max(0, Math.min(total - 1, state.activeSlideIndex));
+  }
+
+  const counterEl = document.getElementById("deckCounterPill");
+  const progressEl = document.getElementById("deckProgressFill");
+  const prevBtn = document.getElementById("deckPrevBtn");
+  const nextBtn = document.getElementById("deckNextBtn");
+
+  if (counterEl) {
+    counterEl.textContent = total > 0 ? `${state.activeSlideIndex + 1} / ${total}` : "0 / 0";
+  }
+  if (progressEl) {
+    const pct = total > 0 ? ((state.activeSlideIndex + 1) / total) * 100 : 0;
+    progressEl.style.width = `${pct.toFixed(2)}%`;
+  }
+  if (prevBtn) {
+    prevBtn.disabled = !isHorizontal() || total === 0 || state.activeSlideIndex <= 0;
+  }
+  if (nextBtn) {
+    nextBtn.disabled = !isHorizontal() || total === 0 || state.activeSlideIndex >= total - 1;
+  }
+}
+
+function setActiveSlideCard(index) {
+  const total = state.currentVisibleList.length;
+  if (!total) {
+    state.activeSlideIndex = 0;
+    updateDeckControls();
+    return;
+  }
+  const safeIdx = Math.max(0, Math.min(total - 1, index));
+  state.activeSlideIndex = safeIdx;
+
+  const cards = document.querySelectorAll("#humorStreamContainer .meme-card");
+  cards.forEach((card) => {
+    const cardIdx = parseInt(card.getAttribute("data-slide-idx"), 10);
+    card.classList.toggle("is-active-slide", cardIdx === safeIdx);
+  });
+
+  updateDeckControls();
+}
+
 function updateStatusBar() {
   const summaryEl = document.getElementById("statusSummaryText");
   const updatedEl = document.getElementById("statusUpdatedText");
-  const statusBar = document.getElementById("humorStatusBar");
-  const layoutBtn = document.getElementById("layoutToggleBtn");
-  const layoutLabel = document.getElementById("layoutToggleLabel");
+  const toggleBtn = document.getElementById("viewModeToggleBtn");
+  const toggleIcon = document.getElementById("viewModeToggleIcon");
+  const toggleLabel = document.getElementById("viewModeToggleLabel");
+
+  document.body.classList.toggle("mode-horizontal", isHorizontal());
 
   const totalVisible = state.currentVisibleList.length;
   const unseenTotal = state.items.filter(
@@ -404,9 +469,9 @@ function updateStatusBar() {
 
   if (summaryEl) {
     if (state.mainFilter === "unseen") {
-      summaryEl.textContent = `${unseenTotal} memes sin ver`;
+      summaryEl.textContent = `${unseenTotal} sin ver`;
     } else {
-      summaryEl.textContent = `${totalVisible} resultados`;
+      summaryEl.textContent = `${totalVisible} memes`;
     }
   }
 
@@ -416,12 +481,16 @@ function updateStatusBar() {
       : "Cargando...";
   }
 
-  if (statusBar) {
-    statusBar.classList.toggle("wide-mode", state.layout === "masonry");
-  }
-  if (layoutBtn && layoutLabel) {
-    layoutBtn.classList.toggle("active-accent", state.layout === "masonry");
-    layoutLabel.textContent = state.layout === "masonry" ? "1 col" : "2 col";
+  if (toggleBtn && toggleIcon && toggleLabel) {
+    if (isHorizontal()) {
+      toggleIcon.textContent = "↕";
+      toggleLabel.textContent = "Vertical";
+      toggleBtn.classList.remove("active-accent");
+    } else {
+      toggleIcon.textContent = "↔";
+      toggleLabel.textContent = "Horizontal";
+      toggleBtn.classList.add("active-accent");
+    }
   }
 
   const shieldBadge = document.getElementById("shieldBlockedBadge");
@@ -431,6 +500,7 @@ function updateStatusBar() {
     shieldBadge.classList.toggle("hidden", blocked === 0);
   }
   updateFlushSeenPill();
+  updateDeckControls();
 }
 
 function getEffectiveBlockedCount() {
@@ -446,8 +516,10 @@ function buildCardHtml(item, index) {
   const catLabel = CATEGORY_META[item.category] || "😂 Humor";
   const isSaved = state.savedIds.has(item.id);
   const isSeen = state.seenIds.has(item.id);
-  const eager = index < 2 ? "eager" : "lazy";
+  const eager = index < 3 ? "eager" : "lazy";
   const timeText = formatRelativeTime(item.publishedAt || item.firstSeenAt);
+  const isTarget = state.deepLinkItem && state.deepLinkItem.id === item.id;
+  const isActive = isHorizontal() && index === state.activeSlideIndex;
 
   let mediaHtml = "";
   if (item.mediaType === "video" && item.videoUrl) {
@@ -487,7 +559,12 @@ function buildCardHtml(item, index) {
   }
 
   return `
-    <article class="meme-card" id="meme-${escapeHtml(item.id)}" data-meme-id="${escapeHtml(item.id)}">
+    <article
+      class="meme-card ${isActive ? "is-active-slide" : ""} ${isTarget ? "highlight-target-card" : ""}"
+      id="meme-${escapeHtml(item.id)}"
+      data-meme-id="${escapeHtml(item.id)}"
+      data-slide-idx="${index}"
+    >
       <header class="meme-card-header">
         <div class="meme-source-meta">
           <span class="meme-source-badge" aria-hidden="true">${badgeIcon}</span>
@@ -511,7 +588,7 @@ function buildCardHtml(item, index) {
             ${isSaved ? "🔖 Guardado" : "🔖 Guardar"}
           </button>
           <button type="button" class="btn-card-action ${isSeen ? "seen-done" : ""}" data-mark-seen="${escapeHtml(item.id)}">
-            ${isSeen ? "✓ Visto" : "👁️ Marcar visto"}
+            ${isSeen ? "✓ Visto" : "👁️ Visto"}
           </button>
           <button type="button" class="btn-card-action" data-share-meme="${escapeHtml(item.id)}">
             📤 Compartir
@@ -540,6 +617,8 @@ function disconnectObservers() {
 
 function attachCardObservers(cards) {
   if (!cards || !cards.length) return;
+  const container = document.getElementById("humorStreamContainer");
+  const obsRoot = isHorizontal() ? container : null;
 
   if (!seenObserver) {
     seenObserver = new IntersectionObserver(
@@ -549,7 +628,13 @@ function attachCardObservers(cards) {
           const id = card.getAttribute("data-meme-id");
           if (!id) continue;
 
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+            if (isHorizontal()) {
+              const idx = parseInt(card.getAttribute("data-slide-idx"), 10);
+              if (!Number.isNaN(idx)) {
+                setActiveSlideCard(idx);
+              }
+            }
             if (!seenHoverTimers.has(id) && !state.seenIds.has(id)) {
               const timer = setTimeout(() => {
                 markAsSeen(id, { recordSession: true });
@@ -563,14 +648,20 @@ function attachCardObservers(cards) {
               clearTimeout(pending);
               seenHoverTimers.delete(id);
             }
-            // Si el usuario ya lo pasó hacia arriba al hacer scroll rápido
-            if (entry.boundingClientRect.bottom < 80 && !state.seenIds.has(id)) {
-              markAsSeen(id, { recordSession: true });
+            if (!state.seenIds.has(id)) {
+              if (isHorizontal()) {
+                const leftEdge = entry.rootBounds ? entry.rootBounds.left : 0;
+                if (entry.boundingClientRect.right < leftEdge + 40) {
+                  markAsSeen(id, { recordSession: true });
+                }
+              } else if (entry.boundingClientRect.bottom < 80) {
+                markAsSeen(id, { recordSession: true });
+              }
             }
           }
         }
       },
-      { threshold: [0, 0.45] }
+      { root: obsRoot, threshold: [0, 0.55, 0.7] }
     );
   }
 
@@ -581,7 +672,6 @@ function attachCardObservers(cards) {
           const video = entry.target;
           if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
             if (video.dataset.userPaused === "1") continue;
-            // Pausar otros videos activos
             document.querySelectorAll("video[data-meme-video]").forEach((other) => {
               if (other !== video && !other.paused) other.pause();
             });
@@ -592,7 +682,7 @@ function attachCardObservers(cards) {
           }
         }
       },
-      { threshold: [0.25, 0.65] }
+      { root: obsRoot, threshold: [0.25, 0.65] }
     );
   }
 
@@ -620,12 +710,36 @@ function attachCardObservers(cards) {
   }
 }
 
+function reindexRenderedCards() {
+  const cards = document.querySelectorAll("#humorStreamContainer .meme-card");
+  cards.forEach((card, idx) => {
+    card.setAttribute("data-slide-idx", String(idx));
+  });
+}
+
 function handleBrokenMedia(id, cardEl) {
   if (!id) return;
   state.brokenIds.add(id);
+  state.currentVisibleList = state.currentVisibleList.filter((x) => x.id !== id);
   if (cardEl && cardEl.parentNode) {
     cardEl.remove();
+    reindexRenderedCards();
+    setActiveSlideCard(Math.min(state.activeSlideIndex, Math.max(0, state.currentVisibleList.length - 1)));
   }
+}
+
+function ensureSentinelInStream(container) {
+  let sentinel = document.getElementById("humorScrollSentinel");
+  if (!sentinel) {
+    sentinel = document.createElement("div");
+    sentinel.id = "humorScrollSentinel";
+    sentinel.className = "scroll-sentinel";
+    sentinel.setAttribute("aria-hidden", "true");
+  }
+  if (sentinel.parentNode !== container) {
+    container.appendChild(sentinel);
+  }
+  return sentinel;
 }
 
 function appendNextBatch() {
@@ -635,6 +749,7 @@ function appendNextBatch() {
   const list = state.currentVisibleList;
   if (state.renderedCount >= list.length) return;
 
+  const sentinel = ensureSentinelInStream(container);
   const nextSlice = list.slice(state.renderedCount, state.renderedCount + BATCH_SIZE);
   const temp = document.createElement("div");
   temp.innerHTML = nextSlice.map((item, idx) => buildCardHtml(item, state.renderedCount + idx)).join("");
@@ -642,7 +757,7 @@ function appendNextBatch() {
   const newCards = Array.from(temp.children);
   const frag = document.createDocumentFragment();
   for (const c of newCards) frag.appendChild(c);
-  container.appendChild(frag);
+  container.insertBefore(frag, sentinel);
 
   state.renderedCount += nextSlice.length;
   attachCardObservers(newCards);
@@ -653,11 +768,14 @@ function renderStream() {
   if (!container) return;
 
   disconnectObservers();
-  container.classList.toggle("layout-masonry", state.layout === "masonry");
+  document.body.classList.toggle("mode-horizontal", isHorizontal());
+  container.classList.toggle("mode-horizontal", isHorizontal());
+  container.classList.toggle("mode-vertical", !isHorizontal());
 
   const list = getEligibleItems(false);
   state.currentVisibleList = list;
   state.renderedCount = 0;
+  state.activeSlideIndex = 0;
 
   renderFilterBars();
   updateStatusBar();
@@ -676,15 +794,27 @@ function renderStream() {
           ${state.searchQuery ? '<button type="button" class="btn-card-action" id="emptyResetSearchBtn">Limpiar búsqueda</button>' : ""}
         </div>
       </div>
+      <div id="humorScrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>
     `;
+    updateDeckControls();
     return;
   }
 
-  container.innerHTML = "";
+  container.innerHTML = '<div id="humorScrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>';
+  container.scrollLeft = 0;
+  if (!isHorizontal()) {
+    window.scrollTo({ top: 0 });
+  }
+
   appendNextBatch();
+  setupScrollSentinel();
+  if (isHorizontal()) {
+    setActiveSlideCard(0);
+  }
 }
 
 function setupScrollSentinel() {
+  const container = document.getElementById("humorStreamContainer");
   const sentinel = document.getElementById("humorScrollSentinel");
   if (!sentinel) return;
   if (sentinelObserver) sentinelObserver.disconnect();
@@ -694,9 +824,59 @@ function setupScrollSentinel() {
         appendNextBatch();
       }
     },
-    { rootMargin: "600px" }
+    {
+      root: isHorizontal() ? container : null,
+      rootMargin: isHorizontal() ? "0px 900px 0px 0px" : "0px 0px 600px 0px"
+    }
   );
   sentinelObserver.observe(sentinel);
+}
+
+function scrollToSlide(targetIdx) {
+  const total = state.currentVisibleList.length;
+  if (!total || !isHorizontal()) return;
+  const clamped = Math.max(0, Math.min(total - 1, targetIdx));
+
+  while (clamped >= state.renderedCount - 4 && state.renderedCount < total) {
+    appendNextBatch();
+  }
+
+  const card = document.querySelector(`#humorStreamContainer .meme-card[data-slide-idx="${clamped}"]`);
+  setActiveSlideCard(clamped);
+  if (card) {
+    card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }
+}
+
+function stepSlide(delta) {
+  scrollToSlide(state.activeSlideIndex + delta);
+}
+
+function syncActiveSlideFromTrackCenter() {
+  if (!isHorizontal()) return;
+  const container = document.getElementById("humorStreamContainer");
+  if (!container) return;
+  const cards = container.querySelectorAll(".meme-card");
+  if (!cards.length) return;
+
+  const rect = container.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  let bestIdx = state.activeSlideIndex;
+  let bestDist = Infinity;
+
+  cards.forEach((card) => {
+    const cRect = card.getBoundingClientRect();
+    const dist = Math.abs(cRect.left + cRect.width / 2 - centerX);
+    if (dist < bestDist) {
+      bestDist = dist;
+      const idx = parseInt(card.getAttribute("data-slide-idx"), 10);
+      if (!Number.isNaN(idx)) bestIdx = idx;
+    }
+  });
+
+  if (bestIdx !== state.activeSlideIndex) {
+    setActiveSlideCard(bestIdx);
+  }
 }
 
 async function fetchFeedJson(bustCache = false) {
@@ -721,9 +901,10 @@ async function loadHumorFeed(bustCache = false) {
   try {
     const data = await fetchFeedJson(bustCache);
     applyFeedPayload(data);
-    renderStream();
     if (state.targetMemeId) {
       await handleTargetMemeDeepLink(state.targetMemeId);
+    } else {
+      renderStream();
     }
   } catch (err) {
     console.error("[Pulso Humor] Error cargando humor-feed.json:", err);
@@ -734,6 +915,7 @@ async function loadHumorFeed(bustCache = false) {
           <p>No se pudo cargar el feed de humor en este momento.</p>
           <button type="button" class="btn-primary" id="retryLoadHumorBtn">🔄 Reintentar</button>
         </div>
+        <div id="humorScrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>
       `;
     }
   }
@@ -759,7 +941,10 @@ async function checkFreshHumorBackground() {
 
 async function handleTargetMemeDeepLink(memeId) {
   const slot = document.getElementById("deepLinkBannerContainer");
-  if (!slot || !memeId) return;
+  if (!slot || !memeId) {
+    renderStream();
+    return;
+  }
 
   let target = state.items.find((x) => x.id === memeId);
   if (!target) {
@@ -784,23 +969,18 @@ async function handleTargetMemeDeepLink(memeId) {
         <button type="button" id="dismissDeepLinkBtn">Cerrar ✕</button>
       </div>
     `;
+    renderStream();
     return;
   }
 
+  state.deepLinkItem = target;
   slot.innerHTML = `
     <div class="deep-link-banner">
-      <span>📌 <strong>Meme compartido</strong> desde enlace directo</span>
+      <span>📌 <strong>Meme compartido</strong> en primer plano</span>
       <button type="button" id="dismissDeepLinkBtn">Ocultar ✕</button>
     </div>
-    <div class="humor-stream" style="margin-bottom: 20px;">
-      ${buildCardHtml(target, 0)}
-    </div>
   `;
-  const pinnedCard = slot.querySelector(".meme-card");
-  if (pinnedCard) {
-    pinnedCard.classList.add("highlight-target-card");
-    attachCardObservers([pinnedCard]);
-  }
+  renderStream();
 }
 
 /* ==========================================================================
@@ -1031,7 +1211,6 @@ function toggleSaveMeme(id) {
   }
   writeJsonStorage(STORAGE_KEYS.saved, Array.from(state.savedIds));
 
-  // Actualizar botón en tarjeta si existe sin reconstruir todo el DOM
   document.querySelectorAll(`[data-toggle-save="${CSS.escape(id)}"]`).forEach((btn) => {
     const saved = state.savedIds.has(id);
     btn.classList.toggle("saved", saved);
@@ -1069,14 +1248,36 @@ function toggleManualSeen(id) {
   updateFlushSeenPill();
 
   if (state.mainFilter === "unseen" && card) {
+    const removedIdx = parseInt(card.getAttribute("data-slide-idx"), 10);
     card.classList.add("meme-dismissing");
     showToast("✓ Marcado como visto");
     setTimeout(() => {
       card.remove();
       state.currentVisibleList = state.currentVisibleList.filter((x) => x.id !== id);
+      state.renderedCount = Math.max(0, state.renderedCount - 1);
+      reindexRenderedCards();
+
+      if (!state.currentVisibleList.length) {
+        renderStream();
+        return;
+      }
+
+      if (state.renderedCount < state.currentVisibleList.length && state.renderedCount < BATCH_SIZE) {
+        appendNextBatch();
+      }
       renderFilterBars();
       updateStatusBar();
-      if (!state.currentVisibleList.length) renderStream();
+
+      if (isHorizontal()) {
+        const nextIdx = Math.min(
+          Number.isNaN(removedIdx) ? state.activeSlideIndex : removedIdx,
+          state.currentVisibleList.length - 1
+        );
+        setActiveSlideCard(nextIdx);
+        document
+          .querySelector(`#humorStreamContainer .meme-card[data-slide-idx="${nextIdx}"]`)
+          ?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
     }, 220);
   } else {
     document.querySelectorAll(`[data-mark-seen="${CSS.escape(id)}"]`).forEach((btn) => {
@@ -1098,8 +1299,15 @@ function shuffleCurrentOrder() {
   }
   state.shuffledOrderIds = ids;
   renderStream();
-  window.scrollTo({ top: 0, behavior: "smooth" });
   showToast("🎲 Orden mezclado");
+}
+
+function getActiveItemId() {
+  if (isHorizontal()) {
+    const activeItem = state.currentVisibleList[state.activeSlideIndex];
+    return activeItem ? activeItem.id : null;
+  }
+  return getCurrentCenterCardId();
 }
 
 function getCurrentCenterCardId() {
@@ -1142,7 +1350,6 @@ function bindEvents() {
     state.shuffledOrderIds = null;
     showToast("Buscando memes nuevos... 🔄");
     await loadHumorFeed(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   document.getElementById("applyFreshMemesBtn")?.addEventListener("click", () => {
@@ -1152,7 +1359,6 @@ function bindEvents() {
       state.sessionSeenIds.clear();
       document.getElementById("freshMemesBanner")?.classList.remove("show");
       renderStream();
-      window.scrollTo({ top: 0, behavior: "smooth" });
       showToast("✨ Feed actualizado");
     }
   });
@@ -1193,16 +1399,46 @@ function bindEvents() {
 
   document.getElementById("shuffleBtn")?.addEventListener("click", shuffleCurrentOrder);
 
-  document.getElementById("layoutToggleBtn")?.addEventListener("click", () => {
-    state.layout = state.layout === "masonry" ? "stream" : "masonry";
-    localStorage.setItem(STORAGE_KEYS.layout, state.layout);
+  document.getElementById("viewModeToggleBtn")?.addEventListener("click", () => {
+    state.viewMode = isHorizontal() ? "vertical" : "horizontal";
+    localStorage.setItem(STORAGE_KEYS.viewMode, state.viewMode);
     renderStream();
+    showToast(isHorizontal() ? "↔ Tarjetas horizontales" : "↕ Scroll vertical");
   });
+
+  document.getElementById("deckPrevBtn")?.addEventListener("click", () => stepSlide(-1));
+  document.getElementById("deckNextBtn")?.addEventListener("click", () => stepSlide(1));
+
+  const streamEl = document.getElementById("humorStreamContainer");
+  streamEl?.addEventListener(
+    "wheel",
+    (e) => {
+      if (!isHorizontal()) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && Math.abs(e.deltaY) >= 8) {
+        e.preventDefault();
+        const now = performance.now();
+        if (now - lastWheelStepTs < 260) return;
+        lastWheelStepTs = now;
+        stepSlide(e.deltaY > 0 ? 1 : -1);
+      }
+    },
+    { passive: false }
+  );
+
+  let scrollSyncTimer = null;
+  streamEl?.addEventListener(
+    "scroll",
+    () => {
+      if (!isHorizontal()) return;
+      clearTimeout(scrollSyncTimer);
+      scrollSyncTimer = setTimeout(syncActiveSlideFromTrackCenter, 80);
+    },
+    { passive: true }
+  );
 
   document.getElementById("flushSessionSeenBtn")?.addEventListener("click", () => {
     state.sessionSeenIds.clear();
     renderStream();
-    window.scrollTo({ top: 0, behavior: "smooth" });
     showToast("🧹 Memes recién vistos ocultados");
   });
 
@@ -1251,11 +1487,20 @@ function bindEvents() {
 
   document.getElementById("lightboxShareBtn")?.addEventListener("click", (e) => {
     const id = e.currentTarget.getAttribute("data-lightbox-id");
-    const item = state.items.find((x) => x.id === id);
+    const item = state.items.find((x) => x.id === id) || state.deepLinkItem;
     if (item) shareMeme(item);
   });
 
   document.addEventListener("click", (e) => {
+    const inactiveHorizontalCard = e.target.closest(".humor-stream.mode-horizontal .meme-card:not(.is-active-slide)");
+    if (inactiveHorizontalCard) {
+      e.preventDefault();
+      e.stopPropagation();
+      const idx = parseInt(inactiveHorizontalCard.getAttribute("data-slide-idx"), 10);
+      if (!Number.isNaN(idx)) scrollToSlide(idx);
+      return;
+    }
+
     const closeTarget = e.target.closest("[data-close-modal]");
     if (closeTarget) {
       closeModal(closeTarget.getAttribute("data-close-modal"));
@@ -1272,7 +1517,6 @@ function bindEvents() {
       state.mainFilter = mainBtn.getAttribute("data-main-filter");
       state.sessionSeenIds.clear();
       renderStream();
-      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
@@ -1280,7 +1524,6 @@ function bindEvents() {
     if (catBtn) {
       state.categoryFilter = catBtn.getAttribute("data-category-filter");
       renderStream();
-      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
@@ -1289,7 +1532,6 @@ function bindEvents() {
       const cat = cardCatPill.getAttribute("data-filter-cat");
       state.categoryFilter = state.categoryFilter === cat ? "all" : cat;
       renderStream();
-      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
@@ -1308,7 +1550,10 @@ function bindEvents() {
     const shareBtn = e.target.closest("[data-share-meme]");
     if (shareBtn) {
       const id = shareBtn.getAttribute("data-share-meme");
-      const item = state.items.find((x) => x.id === id) || (state.archiveItems || []).find((x) => x.id === id);
+      const item =
+        state.items.find((x) => x.id === id) ||
+        (state.archiveItems || []).find((x) => x.id === id) ||
+        (state.deepLinkItem && state.deepLinkItem.id === id ? state.deepLinkItem : null);
       shareMeme(item);
       return;
     }
@@ -1360,7 +1605,10 @@ function bindEvents() {
     }
 
     if (e.target.id === "dismissDeepLinkBtn") {
+      state.deepLinkItem = null;
+      state.targetMemeId = null;
       document.getElementById("deepLinkBannerContainer").innerHTML = "";
+      renderStream();
       return;
     }
 
@@ -1402,11 +1650,41 @@ function bindEvents() {
 
     if (isTyping || document.querySelector(".modal-backdrop:not(.hidden)")) return;
 
-    if (e.key === "j") jumpCard(1);
-    if (e.key === "k") jumpCard(-1);
+    if (e.key === "ArrowRight" || e.key === "j") {
+      if (isHorizontal()) {
+        e.preventDefault();
+        stepSlide(1);
+      } else {
+        jumpCard(1);
+      }
+      return;
+    }
+
+    if (e.key === "ArrowLeft" || e.key === "k") {
+      if (isHorizontal()) {
+        e.preventDefault();
+        stepSlide(-1);
+      } else {
+        jumpCard(-1);
+      }
+      return;
+    }
+
     if (e.key === "s") {
-      const id = getCurrentCenterCardId();
+      const id = getActiveItemId();
       if (id) toggleSaveMeme(id);
+      return;
+    }
+
+    if (e.key === "v") {
+      const id = getActiveItemId();
+      if (id) toggleManualSeen(id);
+      return;
+    }
+
+    if (e.key === "Enter" && isHorizontal() && activeTag === "body") {
+      const id = getActiveItemId();
+      if (id) openLightbox(id);
     }
   });
 }
@@ -1414,7 +1692,6 @@ function bindEvents() {
 async function initHumorApp() {
   setupTheme();
   bindEvents();
-  setupScrollSentinel();
   await loadHumorFeed(false);
   setInterval(checkFreshHumorBackground, 5 * 60 * 1000);
 }
