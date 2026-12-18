@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/humor.css?v=2.0.0" />
+  <link rel="stylesheet" href="/humor.css?v=2.1.0" />
 </head>
 <body class="mode-horizontal">
   <h1 class="sr-only">Pulso Humor — Agregador de memes y clips rápidos estilo Jaidefinichon sin ruido ni repeticiones</h1>
@@ -61,6 +61,10 @@
           <span class="icon-badge hidden" id="shieldBlockedBadge">0</span>
         </button>
         <button type="button" class="btn-icon-nav" id="sourcesModalBtn" title="Fuentes e historial de vistos" aria-label="Fuentes e historial">📡</button>
+        <button type="button" class="btn-icon-nav" id="filtersToggleBtn" title="Mostrar u ocultar filtros" aria-label="Filtros" aria-expanded="false">
+          <span>🎛️</span>
+          <span class="icon-dot hidden" id="filtersActiveDot"></span>
+        </button>
         <button type="button" class="btn-icon-nav" id="searchToggleBtn" title="Buscar memes por palabra o fuente" aria-label="Buscar">🔍</button>
         <button type="button" class="btn-icon-nav" id="themeToggleBtn" title="Cambiar tema" aria-label="Cambiar tema">☀️</button>
       </div>
@@ -80,8 +84,8 @@
       </div>
     </div>
 
-    <!-- Dual Filter Bars -->
-    <div class="filters-section" aria-label="Filtros de humor">
+    <!-- Dual Filter Bars (hidden by default; toggled via 🎛️ button) -->
+    <div class="filters-section hidden" id="humorFiltersDrawer" aria-label="Filtros de humor">
       <div class="container filters-wrapper">
         <div class="filters-main-bar" id="humorMainFiltersBar" role="tablist" aria-label="Modo de visualización"></div>
         <div class="filters-sub-bar" id="humorCategoryFiltersBar" role="tablist" aria-label="Categorías de humor"></div>
@@ -103,22 +107,22 @@
     <div class="humor-status-bar" id="humorStatusBar">
       <div class="status-bar-left">
         <span class="deck-counter-pill" id="deckCounterPill">1 / —</span>
-        <span class="status-unseen-text" id="statusSummaryText">Cargando memes...</span>
-        <span class="status-meta-sep" aria-hidden="true">·</span>
+        <span class="status-unseen-text hide-xs" id="statusSummaryText">Cargando memes...</span>
+        <span class="status-meta-sep hide-xs" aria-hidden="true">·</span>
         <span class="status-updated-text" id="statusUpdatedText">—</span>
       </div>
       <div class="status-bar-actions">
         <button type="button" class="btn-pill-action hidden" id="flushSessionSeenBtn" title="Ocultar los memes que acabas de ver en esta sesión">
           <span>🧹</span>
-          <span id="flushSessionSeenLabel">Ocultar recién vistos</span>
+          <span class="hide-xs">Ocultar </span><span id="flushSessionSeenLabel">0</span>
         </button>
         <button type="button" class="btn-pill-action" id="shuffleBtn" title="Mezclar orden actual">
           <span>🎲</span>
-          <span>Mezclar</span>
+          <span class="hide-xs">Mezclar</span>
         </button>
         <button type="button" class="btn-pill-action" id="viewModeToggleBtn" title="Alternar entre tarjetas horizontales y scroll vertical">
           <span id="viewModeToggleIcon">↕</span>
-          <span id="viewModeToggleLabel">Vertical</span>
+          <span class="hide-xs" id="viewModeToggleLabel">Vertical</span>
         </button>
       </div>
       <div class="deck-progress-track" id="deckProgressTrack" aria-hidden="true">
@@ -247,6 +251,6 @@
   <!-- Toast notification -->
   <div id="toastMessage" class="toast-popup hidden" role="status" aria-live="polite"></div>
 
-  <script src="/humor.js?v=2.0.0" defer></script>
+  <script src="/humor.js?v=2.1.0" defer></script>
 </body>
 </html>

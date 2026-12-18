@@ -296,7 +296,7 @@ function updateFlushSeenPill() {
   const count = state.sessionSeenIds.size;
   if (state.mainFilter === "unseen" && count > 0) {
     btn.classList.remove("hidden");
-    label.textContent = `Ocultar ${count} recién vistos`;
+    label.textContent = String(count);
   } else {
     btn.classList.add("hidden");
   }
@@ -404,6 +404,15 @@ function renderFilterBars() {
       `;
     }).join("");
   }
+
+  updateFiltersActiveIndicator();
+}
+
+function updateFiltersActiveIndicator() {
+  const dot = document.getElementById("filtersActiveDot");
+  if (!dot) return;
+  const hasActiveFilter = state.mainFilter !== "unseen" || state.categoryFilter !== "all";
+  dot.classList.toggle("hidden", !hasActiveFilter);
 }
 
 function updateDeckControls() {
@@ -500,6 +509,7 @@ function updateStatusBar() {
     shieldBadge.classList.toggle("hidden", blocked === 0);
   }
   updateFlushSeenPill();
+  updateFiltersActiveIndicator();
   updateDeckControls();
 }
 
@@ -1369,9 +1379,25 @@ function bindEvents() {
   const searchDrawer = document.getElementById("searchDrawer");
   const searchInput = document.getElementById("humorSearchInput");
   const clearSearchBtn = document.getElementById("clearSearchBtn");
+  const filtersDrawer = document.getElementById("humorFiltersDrawer");
+  const filtersToggleBtn = document.getElementById("filtersToggleBtn");
+
+  const setFiltersDrawerOpen = (open) => {
+    if (!filtersDrawer || !filtersToggleBtn) return;
+    filtersDrawer.classList.toggle("hidden", !open);
+    filtersToggleBtn.setAttribute("aria-expanded", String(open));
+    filtersToggleBtn.classList.toggle("is-open", open);
+  };
+
+  filtersToggleBtn?.addEventListener("click", () => {
+    const willOpen = filtersDrawer?.classList.contains("hidden");
+    if (willOpen) searchDrawer?.classList.add("hidden");
+    setFiltersDrawerOpen(Boolean(willOpen));
+  });
 
   document.getElementById("searchToggleBtn")?.addEventListener("click", () => {
     const willOpen = searchDrawer?.classList.contains("hidden");
+    if (willOpen) setFiltersDrawerOpen(false);
     searchDrawer?.classList.toggle("hidden");
     if (willOpen) searchInput?.focus();
   });
@@ -1516,6 +1542,7 @@ function bindEvents() {
     if (mainBtn) {
       state.mainFilter = mainBtn.getAttribute("data-main-filter");
       state.sessionSeenIds.clear();
+      if (mainBtn.closest("#humorFiltersDrawer")) setFiltersDrawerOpen(false);
       renderStream();
       return;
     }
@@ -1523,6 +1550,7 @@ function bindEvents() {
     const catBtn = e.target.closest("[data-category-filter]");
     if (catBtn) {
       state.categoryFilter = catBtn.getAttribute("data-category-filter");
+      if (catBtn.closest("#humorFiltersDrawer")) setFiltersDrawerOpen(false);
       renderStream();
       return;
     }
@@ -1637,6 +1665,9 @@ function bindEvents() {
       }
       if (!searchDrawer?.classList.contains("hidden")) {
         searchDrawer.classList.add("hidden");
+      }
+      if (!filtersDrawer?.classList.contains("hidden")) {
+        setFiltersDrawerOpen(false);
       }
       return;
     }
