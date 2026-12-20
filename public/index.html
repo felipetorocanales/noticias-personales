@@ -16,9 +16,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=3.2.0" />
+  <link rel="stylesheet" href="/styles.css?v=3.3.0" />
 </head>
-<body>
+<body class="news-mode-horizontal">
   <!-- Minimalist Clean Top Header -->
   <header class="app-header">
     <div class="container header-inner">
@@ -47,6 +47,10 @@
       <!-- Quick Action Icons -->
       <div class="header-actions">
         <button class="btn-icon-nav" id="reloadAppBtn" title="Actualizar noticias y contenido" aria-label="Actualizar">🔄</button>
+        <button class="btn-icon-nav" id="filtersToggleBtn" title="Mostrar u ocultar filtros" aria-label="Filtros" aria-expanded="false">
+          <span>🎛️</span>
+          <span class="icon-dot hidden" id="newsFiltersActiveDot"></span>
+        </button>
         <button class="btn-icon-nav" id="searchToggleBtn" title="Buscar noticias o parlamentarios" aria-label="Buscar">🔍</button>
         <button class="btn-icon-nav" id="themeToggleBtn" title="Cambiar tema" aria-label="Tema">☀️</button>
       </div>
@@ -66,8 +70,8 @@
       </div>
     </div>
 
-    <!-- Filter Bars: Filtro Principal (Ámbito/Impacto) + Subfiltro (Temáticas) -->
-    <div class="filters-section" id="newsFiltersSection" aria-label="Filtros de noticias">
+    <!-- Filter Bars: Filtro Principal (Ámbito/Impacto) + Subfiltro (Temáticas), oculto por defecto -->
+    <div class="filters-section hidden" id="newsFiltersSection" aria-label="Filtros de noticias">
       <div class="container filters-wrapper">
         <!-- Filtro Principal -->
         <div class="filters-main-bar" id="mainFiltersBar" role="tablist" aria-label="Filtro principal">
@@ -83,9 +87,36 @@
 
   <!-- Feed Principal Unificado de Noticias y Lupa Parlamentaria -->
   <main class="container feed-container">
-    <!-- Vista 1: Feed de Noticias -->
-    <div class="feed-grid" id="gridViewContainer">
-      <!-- Tarjetas de noticias inyectadas dinámicamente -->
+    <!-- Slim Status & Deck Control Strip (solo Noticias) -->
+    <div class="news-status-bar" id="newsStatusBar">
+      <div class="status-bar-left">
+        <span class="deck-counter-pill" id="newsDeckCounterPill">1 / —</span>
+        <span class="status-unseen-text hide-xs" id="newsSummaryText">Cargando noticias...</span>
+        <span class="status-meta-sep hide-xs" aria-hidden="true">·</span>
+        <span class="status-updated-text" id="newsUpdatedText">—</span>
+      </div>
+      <div class="status-bar-actions">
+        <button type="button" class="btn-pill-action" id="newsViewModeToggleBtn" title="Alternar entre tarjetas horizontales y vista en grilla vertical">
+          <span id="newsViewModeIcon">↕</span>
+          <span class="hide-xs" id="newsViewModeLabel">Vertical</span>
+        </button>
+      </div>
+      <div class="deck-progress-track" aria-hidden="true">
+        <div class="deck-progress-fill" id="newsDeckProgressFill"></div>
+      </div>
+    </div>
+
+    <!-- Dedicated slot for Instagram / Archived / Missing deep-link banners -->
+    <div id="newsDeepLinkSlot"></div>
+
+    <!-- Vista 1: Feed de Noticias (Deck Horizontal por defecto + Grilla Vertical opcional) -->
+    <div class="news-stage" id="newsStage">
+      <button type="button" class="deck-nav-btn deck-nav-prev" id="newsDeckPrevBtn" aria-label="Noticia anterior" title="Anterior (←)">‹</button>
+      <div class="feed-grid mode-horizontal" id="gridViewContainer">
+        <!-- Tarjetas de noticias inyectadas dinámicamente -->
+        <div id="newsScrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>
+      </div>
+      <button type="button" class="deck-nav-btn deck-nav-next" id="newsDeckNextBtn" aria-label="Siguiente noticia" title="Siguiente (→)">›</button>
     </div>
 
     <!-- Vista 2: Lupa Parlamentaria (Centro Interactivo de Investigación Ciudadana) -->
@@ -427,7 +458,7 @@
   <!-- Toast notification -->
   <div id="toastMessage" class="toast-popup hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=3.1.0" defer></script>
+  <script src="/app.js?v=3.3.0" defer></script>
 </body>
 </html>
 

@@ -246,8 +246,22 @@ const state = {
   lupaParty: "all",
   lupaQuery: "",
   lupaCompareIds: [],
-  activeDossierId: null
+  activeDossierId: null,
+  // Noticias Horizontal Deck
+  newsScrollMode: localStorage.getItem("pulso_news_view_mode") === "vertical" ? "vertical" : "horizontal",
+  newsCurrentList: [],
+  newsRenderedCount: 0,
+  newsActiveSlideIndex: 0
 };
+
+const NEWS_BATCH_SIZE = 24;
+let newsSlideObserver = null;
+let newsSentinelObserver = null;
+let lastNewsWheelTs = 0;
+
+function isNewsHorizontal() {
+  return state.appMode === "news" && state.newsScrollMode === "horizontal";
+}
 
 function balanceSourceDiversity(list, maxConsecutive = 1) {
   if (!list || list.length <= maxConsecutive) return list;
@@ -987,20 +1001,252 @@ function renderFilterBars() {
   }
 }
 
-// Rendering (Minimalist Unified Feed + Lupa Parlamentaria)
+function updateNewsFiltersActiveDot() {
+  const dot = document.getElementById("newsFiltersActiveDot");
+  if (!dot) return;
+  const active = state.mainFilter !== "all" || state.topicFilter !== "all";
+  dot.classList.toggle("hidden", !active);
+}
+
+function setNewsFiltersDrawerOpen(open) {
+  const drawer = document.getElementById("newsFiltersSection");
+  const btn = document.getElementById("filtersToggleBtn");
+  if (!drawer || !btn) return;
+  drawer.classList.toggle("hidden", !open);
+  btn.setAttribute("aria-expanded", String(open));
+  btn.classList.toggle("is-open", open);
+}
+
+function disconnectNewsObservers() {
+  if (newsSlideObserver) {
+    newsSlideObserver.disconnect();
+    newsSlideObserver = null;
+  }
+  if (newsSentinelObserver) {
+    newsSentinelObserver.disconnect();
+    newsSentinelObserver = null;
+  }
+}
+
+function updateNewsDeckControls() {
+  const total = state.newsCurrentList.length;
+  if (total === 0) {
+    state.newsActiveSlideIndex = 0;
+  } else {
+    state.newsActiveSlideIndex = Math.max(0, Math.min(total - 1, state.newsActiveSlideIndex));
+  }
+
+  const horiz = isNewsHorizontal();
+  const counterEl = document.getElementById("newsDeckCounterPill");
+  const summaryEl = document.getElementById("newsSummaryText");
+  const updatedEl = document.getElementById("newsUpdatedText");
+  const progressEl = document.getElementById("newsDeckProgressFill");
+  const prevBtn = document.getElementById("newsDeckPrevBtn");
+  const nextBtn = document.getElementById("newsDeckNextBtn");
+  const toggleBtn = document.getElementById("newsViewModeToggleBtn");
+  const toggleIcon = document.getElementById("newsViewModeIcon");
+  const toggleLabel = document.getElementById("newsViewModeLabel");
+
+  if (counterEl) {
+    counterEl.textContent = total > 0 ? `${state.newsActiveSlideIndex + 1} / ${total}` : "0 / 0";
+  }
+  if (summaryEl) {
+    summaryEl.textContent = total === 1 ? "1 noticia" : `${total} noticias`;
+  }
+  if (updatedEl) {
+    updatedEl.textContent = state.lastGeneratedAt
+      ? `Actualizado ${formatRelativeTime(state.lastGeneratedAt)}`
+      : "Red activa";
+  }
+  if (progressEl) {
+    const pct = total > 0 ? ((state.newsActiveSlideIndex + 1) / total) * 100 : 0;
+    progressEl.style.width = `${pct.toFixed(2)}%`;
+  }
+  if (prevBtn) {
+    prevBtn.disabled = !horiz || total === 0 || state.newsActiveSlideIndex <= 0;
+  }
+  if (nextBtn) {
+    nextBtn.disabled = !horiz || total === 0 || state.newsActiveSlideIndex >= total - 1;
+  }
+  if (toggleBtn && toggleIcon && toggleLabel) {
+    if (state.newsScrollMode === "horizontal") {
+      toggleIcon.textContent = "↕";
+      toggleLabel.textContent = "Vertical";
+      toggleBtn.classList.remove("active-accent");
+    } else {
+      toggleIcon.textContent = "↔";
+      toggleLabel.textContent = "Horizontal";
+      toggleBtn.classList.add("active-accent");
+    }
+  }
+}
+
+function setActiveNewsSlide(index) {
+  const total = state.newsCurrentList.length;
+  if (!total) {
+    state.newsActiveSlideIndex = 0;
+    updateNewsDeckControls();
+    return;
+  }
+  const safeIdx = Math.max(0, Math.min(total - 1, index));
+  state.newsActiveSlideIndex = safeIdx;
+
+  const cards = document.querySelectorAll("#gridViewContainer .feed-card");
+  cards.forEach((card) => {
+    const cardIdx = parseInt(card.getAttribute("data-slide-idx"), 10);
+    card.classList.toggle("is-active-slide", cardIdx === safeIdx);
+  });
+
+  updateNewsDeckControls();
+}
+
+function ensureNewsSentinel(container) {
+  let sentinel = document.getElementById("newsScrollSentinel");
+  if (!sentinel) {
+    sentinel = document.createElement("div");
+    sentinel.id = "newsScrollSentinel";
+    sentinel.className = "scroll-sentinel";
+    sentinel.setAttribute("aria-hidden", "true");
+  }
+  if (sentinel.parentNode !== container) {
+    container.appendChild(sentinel);
+  }
+  return sentinel;
+}
+
+function attachNewsSlideObservers(cards) {
+  if (!cards || !cards.length || !isNewsHorizontal()) return;
+  const container = document.getElementById("gridViewContainer");
+  if (!newsSlideObserver) {
+    newsSlideObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+            const idx = parseInt(entry.target.getAttribute("data-slide-idx"), 10);
+            if (!Number.isNaN(idx)) setActiveNewsSlide(idx);
+          }
+        }
+      },
+      { root: container, threshold: [0.55, 0.7] }
+    );
+  }
+  for (const card of cards) {
+    newsSlideObserver.observe(card);
+  }
+}
+
+function appendNextNewsBatch() {
+  const container = document.getElementById("gridViewContainer");
+  if (!container) return;
+  const list = state.newsCurrentList;
+  if (state.newsRenderedCount >= list.length) return;
+
+  const sentinel = ensureNewsSentinel(container);
+  const nextSlice = list.slice(state.newsRenderedCount, state.newsRenderedCount + NEWS_BATCH_SIZE);
+  const temp = document.createElement("div");
+  temp.innerHTML = nextSlice
+    .map((art, offset) => buildArticleCardHtml(art, state.newsRenderedCount + offset))
+    .join("");
+
+  const newCards = Array.from(temp.children);
+  const frag = document.createDocumentFragment();
+  for (const c of newCards) frag.appendChild(c);
+  container.insertBefore(frag, sentinel);
+
+  state.newsRenderedCount += nextSlice.length;
+  attachNewsSlideObservers(newCards);
+}
+
+function setupNewsSentinel() {
+  const container = document.getElementById("gridViewContainer");
+  const sentinel = document.getElementById("newsScrollSentinel");
+  if (!sentinel) return;
+  if (newsSentinelObserver) newsSentinelObserver.disconnect();
+  newsSentinelObserver = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        appendNextNewsBatch();
+      }
+    },
+    {
+      root: isNewsHorizontal() ? container : null,
+      rootMargin: isNewsHorizontal() ? "0px 900px 0px 0px" : "0px 0px 600px 0px"
+    }
+  );
+  newsSentinelObserver.observe(sentinel);
+}
+
+function scrollToNewsSlide(targetIdx) {
+  const total = state.newsCurrentList.length;
+  if (!total || !isNewsHorizontal()) return;
+  const clamped = Math.max(0, Math.min(total - 1, targetIdx));
+  while (clamped >= state.newsRenderedCount - 4 && state.newsRenderedCount < total) {
+    appendNextNewsBatch();
+  }
+  const card = document.querySelector(`#gridViewContainer .feed-card[data-slide-idx="${clamped}"]`);
+  setActiveNewsSlide(clamped);
+  if (card) {
+    card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }
+}
+
+function stepNewsSlide(delta) {
+  scrollToNewsSlide(state.newsActiveSlideIndex + delta);
+}
+
+function syncNewsSlideFromTrackCenter() {
+  if (!isNewsHorizontal()) return;
+  const container = document.getElementById("gridViewContainer");
+  if (!container) return;
+  const cards = container.querySelectorAll(".feed-card");
+  if (!cards.length) return;
+
+  const rect = container.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  let bestIdx = state.newsActiveSlideIndex;
+  let bestDist = Infinity;
+
+  cards.forEach((card) => {
+    const cRect = card.getBoundingClientRect();
+    const dist = Math.abs(cRect.left + cRect.width / 2 - centerX);
+    if (dist < bestDist) {
+      bestDist = dist;
+      const idx = parseInt(card.getAttribute("data-slide-idx"), 10);
+      if (!Number.isNaN(idx)) bestIdx = idx;
+    }
+  });
+
+  if (bestIdx !== state.newsActiveSlideIndex) {
+    setActiveNewsSlide(bestIdx);
+  }
+}
+
+// Rendering (Minimalist Unified Feed + Horizontal Deck + Lupa Parlamentaria)
 function renderAll() {
   updateMetricsAndCounters();
   renderFilterBars();
+  updateNewsFiltersActiveDot();
 
   const newsBtn = document.getElementById("navModeNewsBtn");
   const lupaBtn = document.getElementById("navModeLupaBtn");
   const gridContainer = document.getElementById("gridViewContainer");
   const lupaContainer = document.getElementById("lupaParlamentariaContainer");
   const topicBar = document.getElementById("topicFiltersBar");
+  const newsStatusBar = document.getElementById("newsStatusBar");
+  const newsStage = document.getElementById("newsStage");
+  const newsDeepLinkSlot = document.getElementById("newsDeepLinkSlot");
+  const filtersToggleBtn = document.getElementById("filtersToggleBtn");
 
   if (state.appMode === "lupa") {
+    disconnectNewsObservers();
+    document.body.classList.remove("news-mode-horizontal");
     newsBtn?.classList.remove("active");
     lupaBtn?.classList.add("active");
+    newsStatusBar?.classList.add("hidden");
+    newsStage?.classList.add("hidden");
+    newsDeepLinkSlot?.classList.add("hidden");
+    filtersToggleBtn?.classList.add("hidden");
+    setNewsFiltersDrawerOpen(false);
     gridContainer?.classList.add("hidden");
     topicBar?.classList.add("hidden");
     lupaContainer?.classList.remove("hidden");
@@ -1008,9 +1254,17 @@ function renderAll() {
     return;
   }
 
+  const horiz = isNewsHorizontal();
+  document.body.classList.toggle("news-mode-horizontal", horiz);
   newsBtn?.classList.add("active");
   lupaBtn?.classList.remove("active");
+  newsStatusBar?.classList.remove("hidden");
+  newsStage?.classList.remove("hidden");
+  newsDeepLinkSlot?.classList.remove("hidden");
+  filtersToggleBtn?.classList.remove("hidden");
   gridContainer?.classList.remove("hidden");
+  gridContainer?.classList.toggle("mode-horizontal", horiz);
+  gridContainer?.classList.toggle("mode-vertical", !horiz);
   topicBar?.classList.remove("hidden");
   lupaContainer?.classList.add("hidden");
 
@@ -1021,6 +1275,8 @@ function renderAll() {
     renderCardsInto(gridContainer, sorted);
   }
 
+  updateNewsDeckControls();
+
   // Si hay una noticia objetivo desde Instagram / Deep Link
   if (state.targetArticleId) {
     handleTargetArticleDeepLink(state.targetArticleId);
@@ -1028,14 +1284,28 @@ function renderAll() {
 }
 
 function focusArticleCard(targetId) {
+  const idx = state.newsCurrentList.findIndex((a) => a.id === targetId);
+  if (idx === -1) {
+    const existing = document.getElementById(`article-${targetId}`);
+    if (!existing) return false;
+    existing.scrollIntoView({ behavior: "smooth", block: "center" });
+    existing.classList.add("highlight-target-card");
+    return true;
+  }
+
+  if (isNewsHorizontal()) {
+    scrollToNewsSlide(idx);
+  }
+
   const el = document.getElementById(`article-${targetId}`);
   if (!el) return false;
-
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (!isNewsHorizontal()) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   el.classList.add("highlight-target-card");
 
-  const container = document.getElementById("gridViewContainer");
-  if (container && !document.getElementById("instagramDeepLinkBanner")) {
+  const slot = document.getElementById("newsDeepLinkSlot");
+  if (slot && !document.getElementById("instagramDeepLinkBanner")) {
     const art = state.articles.find((a) => a.id === targetId);
     const banner = document.createElement("div");
     banner.id = "instagramDeepLinkBanner";
@@ -1046,7 +1316,8 @@ function focusArticleCard(targetId) {
       </div>
       <button id="dismissIgBannerBtn" title="Cerrar">Ver todas las noticias ✕</button>
     `;
-    container.insertBefore(banner, container.firstChild);
+    slot.innerHTML = "";
+    slot.appendChild(banner);
     document.getElementById("dismissIgBannerBtn")?.addEventListener("click", () => {
       banner.remove();
       el.classList.remove("highlight-target-card");
@@ -1132,68 +1403,86 @@ async function resolveArchivedArticle(targetId) {
 
 function renderArchivedArticleCard(entry) {
   const container = document.getElementById("gridViewContainer");
+  const slot = document.getElementById("newsDeepLinkSlot");
   if (!container || document.getElementById("archivedArticleNotice")) return;
 
   const hasImage = entry.image && !isGenericImageUrl(entry.image);
   const isHigh = entry.relevanceTier === "alta";
   const dateLabel = entry.publishedAt ? formatRelativeTime(entry.publishedAt) : "Archivo";
 
-  const wrapper = document.createElement("div");
-  wrapper.id = "archivedArticleNotice";
-  wrapper.className = "archived-article-wrap";
-  wrapper.innerHTML = `
-    <div class="instagram-deep-link-banner archived-notice">
-      <div>
-        <p><strong>📌 Guardada en el archivo de Pulso:</strong> esta nota ya salió de la portada, pero el enlace sigue vivo.</p>
+  if (slot) {
+    slot.innerHTML = `
+      <div class="instagram-deep-link-banner archived-notice" id="archivedArticleNotice">
+        <div>
+          <p><strong>📌 Guardada en el archivo de Pulso:</strong> esta nota ya salió de la portada, pero el enlace sigue vivo.</p>
+        </div>
+        <button id="dismissArchivedBtn" title="Ver portada">Ver noticias de hoy ✕</button>
       </div>
-      <button id="dismissArchivedBtn" title="Ver portada">Ver noticias de hoy ✕</button>
+    `;
+  }
+
+  const archivedCard = document.createElement("article");
+  archivedCard.id = `archived-card-${entry.id}`;
+  archivedCard.className = `feed-card archived-card ${isNewsHorizontal() ? "is-active-slide highlight-target-card" : ""}`;
+  archivedCard.setAttribute("data-slide-idx", "0");
+  archivedCard.innerHTML = `
+    <div class="card-header">
+      <div class="card-header-top">
+        <div class="card-author">
+          <span class="card-avatar">${getSourceBadge(entry.sourceId, "chile").icon}</span>
+          <div class="card-source-group">
+            <span class="card-source-name">${escapeHtml(entry.sourceName || "Medio original")}</span>
+          </div>
+        </div>
+      </div>
+      <div class="card-header-bottom">
+        <span class="card-time">${escapeHtml(dateLabel)}</span>
+        <div class="card-header-tags">
+          <span class="card-category-pill">${escapeHtml(entry.category || "Archivo")}</span>
+          <span class="card-instagram-badge">${isHigh ? "🔥 Relevante" : "📡 Bajo el Radar"}</span>
+        </div>
+      </div>
     </div>
-    <article class="feed-card archived-card">
-      <div class="card-header">
-        <div class="card-header-top">
-          <div class="card-author">
-            <span class="card-avatar">${getSourceBadge(entry.sourceId, "chile").icon}</span>
-            <div class="card-source-group">
-              <span class="card-source-name">${escapeHtml(entry.sourceName || "Medio original")}</span>
-            </div>
-          </div>
-        </div>
-        <div class="card-header-bottom">
-          <span class="card-time">${escapeHtml(dateLabel)}</span>
-          <div class="card-header-tags">
-            <span class="card-category-pill">${escapeHtml(entry.category || "Archivo")}</span>
-            <span class="card-instagram-badge">${isHigh ? "🔥 Relevante" : "📡 Bajo el Radar"}</span>
-          </div>
-        </div>
-      </div>
-      ${hasImage ? `
-      <div class="card-media">
-        <img src="${escapeHtml(entry.image)}" alt="${escapeHtml(entry.title)}" loading="lazy" />
-      </div>` : ""}
-      <div class="card-content">
-        <h2 class="card-title">${escapeHtml(entry.title)}</h2>
-      </div>
-      <div class="card-footer">
-        <a class="card-btn-read" href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer">
-          Leer en el medio original ↗
-        </a>
-      </div>
-    </article>
+    ${hasImage ? `
+    <div class="card-media">
+      <img src="${escapeHtml(entry.image)}" alt="${escapeHtml(entry.title)}" loading="lazy" />
+    </div>` : ""}
+    <div class="card-content">
+      <h2 class="card-title">${escapeHtml(entry.title)}</h2>
+    </div>
+    <div class="card-footer">
+      <a class="card-btn-read" href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer">
+        Leer en el medio original ↗
+      </a>
+    </div>
   `;
-  container.insertBefore(wrapper, container.firstChild);
-  wrapper.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  container.insertBefore(archivedCard, container.firstChild);
+  const allCards = container.querySelectorAll(".feed-card");
+  allCards.forEach((c, idx) => {
+    c.setAttribute("data-slide-idx", String(idx));
+    c.classList.toggle("is-active-slide", isNewsHorizontal() && idx === 0);
+  });
+  state.newsActiveSlideIndex = 0;
+  if (isNewsHorizontal()) {
+    container.scrollLeft = 0;
+  } else {
+    archivedCard.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  updateNewsDeckControls();
 
   document.getElementById("dismissArchivedBtn")?.addEventListener("click", () => {
-    wrapper.remove();
+    document.getElementById("archivedArticleNotice")?.remove();
+    archivedCard.remove();
     state.targetArticleId = null;
     state.deepLinkHandledId = null;
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    renderAll();
   });
 }
 
 function renderMissingArticleNotice() {
-  const container = document.getElementById("gridViewContainer");
-  if (!container || document.getElementById("missingArticleNotice")) return;
+  const slot = document.getElementById("newsDeepLinkSlot");
+  if (!slot || document.getElementById("missingArticleNotice")) return;
 
   const notice = document.createElement("div");
   notice.id = "missingArticleNotice";
@@ -1204,8 +1493,8 @@ function renderMissingArticleNotice() {
     </div>
     <button id="dismissMissingBtn" title="Ver portada">Ver portada ✕</button>
   `;
-  container.insertBefore(notice, container.firstChild);
-  notice.scrollIntoView({ behavior: "smooth", block: "center" });
+  slot.innerHTML = "";
+  slot.appendChild(notice);
 
   document.getElementById("dismissMissingBtn")?.addEventListener("click", () => {
     notice.remove();
@@ -1214,123 +1503,138 @@ function renderMissingArticleNotice() {
   });
 }
 
+function buildArticleCardHtml(art, index) {
+  const isSaved = state.savedIds.has(art.id);
+  const badgeInfo = getSourceBadge(art.sourceId, art.region);
+  const isHigh = art.relevanceTier === "alta";
+  const hasRealImage = !!(art.image && !isGenericImageUrl(art.image));
+  const isLead = !isNewsHorizontal() && index === 0 && hasRealImage;
+  const topicId = getTopicIdForCategory(art.category);
+  const isActive = isNewsHorizontal() && index === state.newsActiveSlideIndex;
+
+  return `
+    <article id="article-${escapeHtml(art.id)}" class="feed-card ${hasRealImage ? "" : "feed-card-editorial"} ${isLead ? "feed-card--lead" : ""} ${isActive ? "is-active-slide" : ""} ${state.targetArticleId === art.id ? "highlight-target-card" : ""}" data-article-id="${escapeHtml(art.id)}" data-slide-idx="${index}">
+      <!-- Card Header: Distribución espaciosa por filas -->
+      <div class="card-header">
+        <!-- Fila 1: Medio, País y Acción Guardar -->
+        <div class="card-header-top">
+          <div class="card-author">
+            <span class="card-avatar">${badgeInfo.icon}</span>
+            <div class="card-source-group">
+              <span class="card-source-name">${escapeHtml(art.sourceName)}</span>
+              ${art.country && art.country !== "Chile" ? `<span class="card-country-badge">${escapeHtml(art.country)}</span>` : ""}
+            </div>
+          </div>
+          <button class="card-btn-icon ${isSaved ? "saved" : ""}" data-toggle-save="${escapeHtml(art.id)}" title="${isSaved ? "Guardada" : "Guardar"}" aria-label="Guardar">
+            ${isSaved ? "🔖" : "🤍"}
+          </button>
+        </div>
+
+        <!-- Fila 2: Tiempo relativo y Temática / Instagram -->
+        <div class="card-header-bottom">
+          <span class="card-time">${formatRelativeTime(art.publishedAt)}</span>
+          <div class="card-header-tags">
+            <button type="button"
+                    class="card-category-pill ${topicId && state.topicFilter === topicId ? "is-active" : ""}"
+                    data-filter-topic-name="${escapeHtml(art.category)}"
+                    title="${state.topicFilter === topicId ? "Quitar el filtro de temática" : `Ver solo ${escapeHtml(art.category)}`}">
+              ${escapeHtml(art.category)}
+            </button>
+            ${
+              state.instagramPostIds && state.instagramPostIds.has(art.id)
+                ? `<span class="card-instagram-badge" title="Publicado en Instagram @pulso.independiente.26">📸 En Instagram</span>`
+                : ""
+            }
+          </div>
+        </div>
+      </div>
+
+      ${
+        hasRealImage
+          ? `
+      <!-- Card Media: Real Authentic Image -->
+      <div class="card-media" data-open-reader="${escapeHtml(art.id)}" role="button" tabindex="0">
+        <img src="${escapeHtml(art.image)}" alt="${escapeHtml(art.title)}" loading="${index < 3 ? "eager" : "lazy"}" onerror="const p=this.closest('.card-media'); if(p) p.style.display='none';" />
+        <span class="card-pill ${isHigh ? "pill-high" : "pill-low"}">
+          ${isHigh ? "🔥 Relevante" : "📡 Bajo el Radar"}
+        </span>
+      </div>
+      `
+          : ""
+      }
+
+      <!-- Card Content: Headline & Crisp Summary -->
+      <div class="card-content">
+        ${
+          !hasRealImage
+            ? `
+        <div class="card-editorial-tags">
+          <span class="card-pill-editorial ${isHigh ? "pill-high" : "pill-low"}">
+            ${isHigh ? "🔥 Relevante" : "📡 Bajo el Radar"}
+          </span>
+          <span class="card-category-label">${escapeHtml(art.category)}</span>
+        </div>
+        <div class="card-editorial-note">
+          <span class="note-label">Por qué está aquí</span>
+          <p class="note-text">${escapeHtml(art.relevanceReason || "Seleccionada por su valor informativo fuera de la agenda de los grandes medios.")}</p>
+        </div>
+        `
+            : ""
+        }
+        <h2 class="card-title" data-open-reader="${escapeHtml(art.id)}" role="button" tabindex="0">
+          ${escapeHtml(art.title)}
+        </h2>
+        <p class="card-summary">${escapeHtml(art.summary)}</p>
+      </div>
+
+
+      <!-- Card Footer: Read & Share Actions -->
+      <div class="card-footer">
+        <button class="card-btn-read" data-open-reader="${escapeHtml(art.id)}">
+          Leer completa ↗
+        </button>
+        <div class="card-footer-actions">
+          <button class="card-btn-ig" data-share-instagram="${escapeHtml(art.id)}" title="Compartir noticia en Instagram" aria-label="Compartir en Instagram">
+            <svg class="ig-icon" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+              <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+            </svg>
+            <span>Instagram</span>
+          </button>
+          <button class="card-btn-share" data-share-article-id="${escapeHtml(art.id)}" data-share-title="${escapeHtml(art.title)}" data-original-url="${escapeHtml(art.url)}" title="Compartir enlace de Pulso" aria-label="Compartir enlace de Pulso">
+            🔗
+          </button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
 function renderCardsInto(container, list) {
   if (!container) return;
+  disconnectNewsObservers();
+
+  state.newsCurrentList = list;
+  state.newsRenderedCount = 0;
+  state.newsActiveSlideIndex = 0;
+
   if (!list.length) {
     container.innerHTML = `
       <div class="empty-state">
         <p>No hay noticias para mostrar con este criterio.</p>
       </div>
+      <div id="newsScrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>
     `;
+    updateNewsDeckControls();
     return;
   }
 
-  container.innerHTML = list
-    .map((art, index) => {
-      const isSaved = state.savedIds.has(art.id);
-      const badgeInfo = getSourceBadge(art.sourceId, art.region);
-      const isHigh = art.relevanceTier === "alta";
-      const hasRealImage = !!(art.image && !isGenericImageUrl(art.image));
-      const isLead = index === 0 && hasRealImage;
-      const topicId = getTopicIdForCategory(art.category);
-
-      return `
-        <article id="article-${escapeHtml(art.id)}" class="feed-card ${hasRealImage ? "" : "feed-card-editorial"} ${isLead ? "feed-card--lead" : ""} ${state.targetArticleId === art.id ? "highlight-target-card" : ""}" data-article-id="${escapeHtml(art.id)}">
-          <!-- Card Header: Distribución espaciosa por filas -->
-          <div class="card-header">
-            <!-- Fila 1: Medio, País y Acción Guardar -->
-            <div class="card-header-top">
-              <div class="card-author">
-                <span class="card-avatar">${badgeInfo.icon}</span>
-                <div class="card-source-group">
-                  <span class="card-source-name">${escapeHtml(art.sourceName)}</span>
-                  ${art.country && art.country !== "Chile" ? `<span class="card-country-badge">${escapeHtml(art.country)}</span>` : ""}
-                </div>
-              </div>
-              <button class="card-btn-icon ${isSaved ? "saved" : ""}" data-toggle-save="${escapeHtml(art.id)}" title="${isSaved ? "Guardada" : "Guardar"}" aria-label="Guardar">
-                ${isSaved ? "🔖" : "🤍"}
-              </button>
-            </div>
-
-            <!-- Fila 2: Tiempo relativo y Temática / Instagram -->
-            <div class="card-header-bottom">
-              <span class="card-time">${formatRelativeTime(art.publishedAt)}</span>
-              <div class="card-header-tags">
-                <button type="button"
-                        class="card-category-pill ${topicId && state.topicFilter === topicId ? "is-active" : ""}"
-                        data-filter-topic-name="${escapeHtml(art.category)}"
-                        title="${state.topicFilter === topicId ? "Quitar el filtro de temática" : `Ver solo ${escapeHtml(art.category)}`}">
-                  ${escapeHtml(art.category)}
-                </button>
-                ${
-                  state.instagramPostIds && state.instagramPostIds.has(art.id)
-                    ? `<span class="card-instagram-badge" title="Publicado en Instagram @pulso.independiente.26">📸 En Instagram</span>`
-                    : ""
-                }
-              </div>
-            </div>
-          </div>
-
-          ${
-            hasRealImage
-              ? `
-          <!-- Card Media: Real Authentic Image -->
-          <div class="card-media" data-open-reader="${escapeHtml(art.id)}" role="button" tabindex="0">
-            <img src="${escapeHtml(art.image)}" alt="${escapeHtml(art.title)}" loading="lazy" onerror="const p=this.closest('.card-media'); if(p) p.style.display='none';" />
-            <span class="card-pill ${isHigh ? "pill-high" : "pill-low"}">
-              ${isHigh ? "🔥 Relevante" : "📡 Bajo el Radar"}
-            </span>
-          </div>
-          `
-              : ""
-          }
-
-          <!-- Card Content: Headline & Crisp Summary -->
-          <div class="card-content">
-            ${
-              !hasRealImage
-                ? `
-            <div class="card-editorial-tags">
-              <span class="card-pill-editorial ${isHigh ? "pill-high" : "pill-low"}">
-                ${isHigh ? "🔥 Relevante" : "📡 Bajo el Radar"}
-              </span>
-              <span class="card-category-label">${escapeHtml(art.category)}</span>
-            </div>
-            <div class="card-editorial-note">
-              <span class="note-label">Por qué está aquí</span>
-              <p class="note-text">${escapeHtml(art.relevanceReason || "Seleccionada por su valor informativo fuera de la agenda de los grandes medios.")}</p>
-            </div>
-            `
-                : ""
-            }
-            <h2 class="card-title" data-open-reader="${escapeHtml(art.id)}" role="button" tabindex="0">
-              ${escapeHtml(art.title)}
-            </h2>
-            <p class="card-summary">${escapeHtml(art.summary)}</p>
-          </div>
-
-
-          <!-- Card Footer: Read & Share Actions -->
-          <div class="card-footer">
-            <button class="card-btn-read" data-open-reader="${escapeHtml(art.id)}">
-              Leer completa ↗
-            </button>
-            <div class="card-footer-actions">
-              <button class="card-btn-ig" data-share-instagram="${escapeHtml(art.id)}" title="Compartir noticia en Instagram" aria-label="Compartir en Instagram">
-                <svg class="ig-icon" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-                  <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
-                </svg>
-                <span>Instagram</span>
-              </button>
-              <button class="card-btn-share" data-share-article-id="${escapeHtml(art.id)}" data-share-title="${escapeHtml(art.title)}" data-original-url="${escapeHtml(art.url)}" title="Compartir enlace de Pulso" aria-label="Compartir enlace de Pulso">
-                🔗
-              </button>
-            </div>
-          </div>
-        </article>
-      `;
-    })
-    .join("");
+  container.innerHTML = '<div id="newsScrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>';
+  container.scrollLeft = 0;
+  appendNextNewsBatch();
+  setupNewsSentinel();
+  if (isNewsHorizontal()) {
+    setActiveNewsSlide(0);
+  }
 }
 
 function updateMetricsAndCounters() {
@@ -1763,15 +2067,25 @@ function bindEvents() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  // Search Drawer Toggle
+  // Search & Filters Drawers Toggle
   const searchToggleBtn = document.getElementById("searchToggleBtn");
   const searchDrawer = document.getElementById("searchDrawer");
   const searchInput = document.getElementById("searchInput");
   const closeSearchBtn = document.getElementById("closeSearchBtn");
   const clearSearchBtn = document.getElementById("clearSearchBtn");
+  const filtersToggleBtn = document.getElementById("filtersToggleBtn");
+  const filtersDrawer = document.getElementById("newsFiltersSection");
+
+  filtersToggleBtn?.addEventListener("click", () => {
+    const willOpen = filtersDrawer?.classList.contains("hidden");
+    if (willOpen) searchDrawer?.classList.add("hidden");
+    setNewsFiltersDrawerOpen(Boolean(willOpen));
+  });
 
   searchToggleBtn?.addEventListener("click", () => {
     if (!searchDrawer) return;
+    const willOpen = searchDrawer.classList.contains("hidden");
+    if (willOpen) setNewsFiltersDrawerOpen(false);
     const isHidden = searchDrawer.classList.toggle("hidden");
     if (!isHidden) {
       searchInput?.focus();
@@ -1782,6 +2096,44 @@ function bindEvents() {
       renderAll();
     }
   });
+
+  // View Mode Toggle (Horizontal Deck vs Vertical Grid)
+  document.getElementById("newsViewModeToggleBtn")?.addEventListener("click", () => {
+    state.newsScrollMode = state.newsScrollMode === "horizontal" ? "vertical" : "horizontal";
+    localStorage.setItem("pulso_news_view_mode", state.newsScrollMode);
+    renderAll();
+    showToast(state.newsScrollMode === "horizontal" ? "↔ Tarjetas horizontales" : "↕ Grilla vertical");
+  });
+
+  document.getElementById("newsDeckPrevBtn")?.addEventListener("click", () => stepNewsSlide(-1));
+  document.getElementById("newsDeckNextBtn")?.addEventListener("click", () => stepNewsSlide(1));
+
+  const newsGridEl = document.getElementById("gridViewContainer");
+  newsGridEl?.addEventListener(
+    "wheel",
+    (e) => {
+      if (!isNewsHorizontal()) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && Math.abs(e.deltaY) >= 8) {
+        e.preventDefault();
+        const now = performance.now();
+        if (now - lastNewsWheelTs < 260) return;
+        lastNewsWheelTs = now;
+        stepNewsSlide(e.deltaY > 0 ? 1 : -1);
+      }
+    },
+    { passive: false }
+  );
+
+  let newsScrollSyncTimer = null;
+  newsGridEl?.addEventListener(
+    "scroll",
+    () => {
+      if (!isNewsHorizontal()) return;
+      clearTimeout(newsScrollSyncTimer);
+      newsScrollSyncTimer = setTimeout(syncNewsSlideFromTrackCenter, 80);
+    },
+    { passive: true }
+  );
 
   closeSearchBtn?.addEventListener("click", () => {
     searchDrawer?.classList.add("hidden");
@@ -1832,13 +2184,25 @@ function bindEvents() {
 
   // Delegated clicks for cards and modals
   document.addEventListener("click", (e) => {
+    // Inactive horizontal peeking card -> slide it to center
+    const inactiveNewsCard = e.target.closest(".feed-grid.mode-horizontal .feed-card:not(.is-active-slide)");
+    if (inactiveNewsCard) {
+      e.preventDefault();
+      e.stopPropagation();
+      const idx = parseInt(inactiveNewsCard.getAttribute("data-slide-idx"), 10);
+      if (!Number.isNaN(idx)) scrollToNewsSlide(idx);
+      return;
+    }
+
     // Switch Mode (Noticias vs Lupa Parlamentaria)
     const switchModeBtn = e.target.closest("[data-switch-mode]");
     if (switchModeBtn) {
       const targetMode = switchModeBtn.getAttribute("data-switch-mode");
       state.appMode = targetMode === "lupa" ? "lupa" : "news";
       renderAll();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (!isNewsHorizontal()) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       return;
     }
 
@@ -1848,6 +2212,7 @@ function bindEvents() {
       const mainId = mainBtnTrigger.getAttribute("data-main-filter");
       state.appMode = "news";
       state.mainFilter = mainId;
+      if (mainBtnTrigger.closest("#newsFiltersSection")) setNewsFiltersDrawerOpen(false);
       renderAll();
       return;
     }
@@ -1858,6 +2223,7 @@ function bindEvents() {
       const topicId = topicBtnTrigger.getAttribute("data-topic-filter");
       state.appMode = "news";
       state.topicFilter = topicId;
+      if (topicBtnTrigger.closest("#newsFiltersSection")) setNewsFiltersDrawerOpen(false);
       renderAll();
       return;
     }
@@ -2024,6 +2390,39 @@ function bindEvents() {
     document.getElementById("rssUrlInput").value = "";
     openSourcesModal();
     await fetchLiveUpdates();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const activeTag = (document.activeElement?.tagName || "").toLowerCase();
+    const isTyping = activeTag === "input" || activeTag === "textarea";
+
+    if (e.key === "Escape") {
+      const openModal = document.querySelector(".modal-backdrop:not(.hidden)");
+      if (openModal) {
+        openModal.classList.add("hidden");
+        return;
+      }
+      if (!searchDrawer?.classList.contains("hidden")) {
+        searchDrawer.classList.add("hidden");
+      }
+      if (!filtersDrawer?.classList.contains("hidden")) {
+        setNewsFiltersDrawerOpen(false);
+      }
+      return;
+    }
+
+    if (isTyping || document.querySelector(".modal-backdrop:not(.hidden)") || !isNewsHorizontal()) return;
+
+    if (e.key === "ArrowRight" || e.key === "j") {
+      e.preventDefault();
+      stepNewsSlide(1);
+    } else if (e.key === "ArrowLeft" || e.key === "k") {
+      e.preventDefault();
+      stepNewsSlide(-1);
+    } else if (e.key === "Enter" && activeTag === "body") {
+      const activeArt = state.newsCurrentList[state.newsActiveSlideIndex];
+      if (activeArt) openReaderModal(activeArt.id);
+    }
   });
 
   initFeedbackModal();
