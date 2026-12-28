@@ -37,7 +37,6 @@ CATEGORY_LABELS = {
     "simpsons": "🍩 Los Simpsons",
     "gamer": "🎮 Pro Gamer",
     "clips": "🎬 Clips & Caídas",
-    "redes": "💬 Redes & Carteles",
     "vinetas": "✏️ Viñetas",
 }
 
@@ -52,22 +51,35 @@ HUMOR_SOURCES = [
         "lang": "es",
         "defaultCategory": "chilensis",
         "baseWeight": 100,
-        "maxItems": 48,
+        "maxItems": 140,
     },
-    # 2. Chile & Cono Sur via meme-api.com
+    # 2. Comunidades chilenas via meme-api.com
     {
         "id": "yo_ctm",
         "name": "r/yo_ctm",
         "site": "https://www.reddit.com/r/yo_ctm/",
         "kind": "meme_api",
         "subreddit": "yo_ctm",
-        "count": 30,
-        "minUps": 10,
+        "count": 40,
+        "minUps": 5,
         "region": "chile",
         "lang": "es",
         "defaultCategory": "chilensis",
         "baseWeight": 98,
-        "maxItems": 26,
+        "maxItems": 30,
+    },
+    # 3. Viñetas chilenas (Malaimagen WP JSON)
+    {
+        "id": "malaimagen",
+        "name": "Malaimagen",
+        "site": "https://malaimagen.com/",
+        "kind": "wp_json",
+        "url": "https://malaimagen.com/wp-json/wp/v2/posts?per_page=15",
+        "region": "chile",
+        "lang": "es",
+        "defaultCategory": "vinetas",
+        "baseWeight": 94,
+        "maxItems": 12,
     },
     {
         "id": "dylantero",
@@ -75,392 +87,97 @@ HUMOR_SOURCES = [
         "site": "https://www.reddit.com/r/DylanteroYT/",
         "kind": "meme_api",
         "subreddit": "DylanteroYT",
-        "count": 20,
+        "count": 35,
+        "minUps": 5,
+        "region": "chile",
+        "lang": "es",
+        "defaultCategory": "dank",
+        "baseWeight": 92,
+        "maxItems": 22,
+    },
+    {
+        "id": "aradiroff",
+        "name": "r/AradirOff",
+        "site": "https://www.reddit.com/r/AradirOff/",
+        "kind": "meme_api",
+        "subreddit": "AradirOff",
+        "count": 35,
+        "minUps": 15,
+        "region": "chile",
+        "lang": "es",
+        "defaultCategory": "dank",
+        "baseWeight": 90,
+        "maxItems": 24,
+    },
+    {
+        "id": "memeschile",
+        "name": "r/MemesChile",
+        "site": "https://www.reddit.com/r/MemesChile/",
+        "kind": "meme_api",
+        "subreddit": "MemesChile",
+        "count": 30,
         "minUps": 5,
         "region": "chile",
         "lang": "es",
         "defaultCategory": "chilensis",
         "baseWeight": 90,
-        "maxItems": 18,
+        "maxItems": 20,
     },
     {
-        "id": "dankgentina",
-        "name": "r/dankgentina",
-        "site": "https://www.reddit.com/r/dankgentina/",
+        "id": "aweonasogang",
+        "name": "r/aweonasogang",
+        "site": "https://www.reddit.com/r/aweonasogang/",
         "kind": "meme_api",
-        "subreddit": "dankgentina",
-        "count": 20,
-        "minUps": 15,
-        "region": "latam",
+        "subreddit": "aweonasogang",
+        "count": 35,
+        "minUps": 10,
+        "region": "chile",
         "lang": "es",
         "defaultCategory": "chilensis",
+        "baseWeight": 88,
+        "maxItems": 24,
+    },
+    {
+        "id": "moaigreddit",
+        "name": "r/MoaiGreddit",
+        "site": "https://www.reddit.com/r/MoaiGreddit/",
+        "kind": "meme_api",
+        "subreddit": "MoaiGreddit",
+        "count": 30,
+        "minUps": 5,
+        "region": "chile",
+        "lang": "es",
+        "defaultCategory": "dank",
         "baseWeight": 86,
         "maxItems": 18,
     },
     {
-        "id": "2latinoforyou",
-        "name": "r/2latinoforyou",
-        "site": "https://www.reddit.com/r/2latinoforyou/",
+        "id": "31minutos",
+        "name": "r/31minutos",
+        "site": "https://www.reddit.com/r/31minutos/",
         "kind": "meme_api",
-        "subreddit": "2latinoforyou",
-        "count": 15,
-        "minUps": 15,
-        "region": "latam",
-        "lang": "es",
-        "defaultCategory": "chilensis",
-        "baseWeight": 82,
-        "maxItems": 14,
-    },
-    # 3. Español & LatAm (Memondo RSS + meme-api.com)
-    {
-        "id": "cuantocabron",
-        "name": "Cuánto Cabrón",
-        "site": "https://www.cuantocabron.com/",
-        "kind": "memondo_rss",
-        "url": "https://www.cuantocabron.com/rss",
-        "region": "es",
-        "lang": "es",
-        "defaultCategory": "redes",
-        "baseWeight": 88,
-        "maxItems": 20,
-    },
-    {
-        "id": "cuantarazon",
-        "name": "Cuánta Razón",
-        "site": "https://www.cuantarazon.com/",
-        "kind": "memondo_rss",
-        "url": "https://www.cuantarazon.com/rss",
-        "region": "es",
-        "lang": "es",
-        "defaultCategory": "redes",
-        "baseWeight": 88,
-        "maxItems": 20,
-    },
-    {
-        "id": "vistoenlasredes",
-        "name": "Visto en las Redes",
-        "site": "https://www.vistoenlasredes.com/",
-        "kind": "memondo_rss",
-        "url": "https://www.vistoenlasredes.com/rss",
-        "region": "es",
-        "lang": "es",
-        "defaultCategory": "redes",
-        "baseWeight": 88,
-        "maxItems": 20,
-    },
-    {
-        "id": "memesenespanol",
-        "name": "r/MemesEnEspanol",
-        "site": "https://www.reddit.com/r/MemesEnEspanol/",
-        "kind": "meme_api",
-        "subreddit": "MemesEnEspanol",
+        "subreddit": "31minutos",
         "count": 25,
-        "minUps": 20,
-        "region": "latam",
+        "minUps": 10,
+        "region": "chile",
         "lang": "es",
-        "defaultCategory": "redes",
-        "baseWeight": 86,
-        "maxItems": 22,
-    },
-    {
-        "id": "spanishmeme",
-        "name": "r/SpanishMeme",
-        "site": "https://www.reddit.com/r/SpanishMeme/",
-        "kind": "meme_api",
-        "subreddit": "SpanishMeme",
-        "count": 20,
-        "minUps": 15,
-        "region": "es",
-        "lang": "es",
-        "defaultCategory": "redes",
-        "baseWeight": 84,
-        "maxItems": 18,
-    },
-    {
-        "id": "beelcitosmemes",
-        "name": "r/BeelcitosMemes",
-        "site": "https://www.reddit.com/r/BeelcitosMemes/",
-        "kind": "meme_api",
-        "subreddit": "BeelcitosMemes",
-        "count": 20,
-        "minUps": 15,
-        "region": "latam",
-        "lang": "es",
-        "defaultCategory": "dank",
-        "baseWeight": 82,
-        "maxItems": 18,
-    },
-    {
-        "id": "maau",
-        "name": "r/MAAU",
-        "site": "https://www.reddit.com/r/MAAU/",
-        "kind": "meme_api",
-        "subreddit": "MAAU",
-        "count": 20,
-        "minUps": 15,
-        "region": "latam",
-        "lang": "es",
-        "defaultCategory": "dank",
-        "baseWeight": 82,
-        "maxItems": 18,
-    },
-    {
-        "id": "latinopeopletwitter",
-        "name": "r/LatinoPeopleTwitter",
-        "site": "https://www.reddit.com/r/LatinoPeopleTwitter/",
-        "kind": "meme_api",
-        "subreddit": "LatinoPeopleTwitter",
-        "count": 15,
-        "minUps": 20,
-        "region": "latam",
-        "lang": "es",
-        "defaultCategory": "redes",
-        "baseWeight": 80,
-        "maxItems": 14,
-    },
-    # 4. 9GAG Clips & Memes
-    {
-        "id": "9gag-video",
-        "name": "9GAG Clips",
-        "site": "https://9gag.com/video",
-        "kind": "9gag",
-        "group": "video",
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "clips",
-        "baseWeight": 88,
-        "maxItems": 18,
-    },
-    {
-        "id": "9gag-funny",
-        "name": "9GAG Funny",
-        "site": "https://9gag.com/funny",
-        "kind": "9gag",
-        "group": "funny",
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "dank",
+        "defaultCategory": "chilensis",
         "baseWeight": 85,
         "maxItems": 16,
     },
     {
-        "id": "9gag-meme",
-        "name": "9GAG Memes",
-        "site": "https://9gag.com/meme",
-        "kind": "9gag",
-        "group": "meme",
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "dank",
-        "baseWeight": 84,
-        "maxItems": 16,
-    },
-    # 5. Categorías visuales estilo Jaidefinichon (meme-api.com + lemmy.world)
-    {
-        "id": "dankmemes",
-        "name": "r/dankmemes",
-        "site": "https://www.reddit.com/r/dankmemes/",
+        "id": "chileshitposting",
+        "name": "r/ChileShitposting",
+        "site": "https://www.reddit.com/r/ChileShitposting/",
         "kind": "meme_api",
-        "subreddit": "dankmemes",
-        "count": 20,
-        "minUps": 50,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "dank",
-        "baseWeight": 82,
-        "maxItems": 16,
-    },
-    {
-        "id": "shitposting",
-        "name": "r/shitposting",
-        "site": "https://www.reddit.com/r/shitposting/",
-        "kind": "meme_api",
-        "subreddit": "shitposting",
-        "count": 20,
-        "minUps": 50,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "dank",
-        "baseWeight": 82,
-        "maxItems": 16,
-    },
-    {
-        "id": "blursedimages",
-        "name": "r/blursedimages",
-        "site": "https://www.reddit.com/r/blursedimages/",
-        "kind": "meme_api",
-        "subreddit": "blursedimages",
-        "count": 20,
-        "minUps": 15,
-        "region": "global",
-        "lang": "en",
+        "subreddit": "ChileShitposting",
+        "count": 40,
+        "minUps": 2,
+        "region": "chile",
+        "lang": "es",
         "defaultCategory": "curseadas",
         "baseWeight": 84,
-        "maxItems": 18,
-    },
-    {
-        "id": "cursedimages",
-        "name": "r/cursedimages",
-        "site": "https://www.reddit.com/r/cursedimages/",
-        "kind": "meme_api",
-        "subreddit": "cursedimages",
-        "count": 15,
-        "minUps": 20,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "curseadas",
-        "baseWeight": 84,
-        "maxItems": 14,
-    },
-    {
-        "id": "simpsonsshitposting",
-        "name": "r/simpsonsshitposting",
-        "site": "https://www.reddit.com/r/simpsonsshitposting/",
-        "kind": "meme_api",
-        "subreddit": "simpsonsshitposting",
-        "count": 20,
-        "minUps": 20,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "simpsons",
-        "baseWeight": 86,
-        "maxItems": 18,
-    },
-    {
-        "id": "thesimpsons",
-        "name": "r/TheSimpsons",
-        "site": "https://www.reddit.com/r/TheSimpsons/",
-        "kind": "meme_api",
-        "subreddit": "TheSimpsons",
-        "count": 15,
-        "minUps": 15,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "simpsons",
-        "baseWeight": 80,
-        "maxItems": 14,
-    },
-    {
-        "id": "meow_irl",
-        "name": "r/MEOW_IRL",
-        "site": "https://www.reddit.com/r/MEOW_IRL/",
-        "kind": "meme_api",
-        "subreddit": "MEOW_IRL",
-        "count": 15,
-        "minUps": 30,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "animalitos",
-        "baseWeight": 84,
-        "maxItems": 14,
-    },
-    {
-        "id": "oneorangebraincell",
-        "name": "r/OneOrangeBraincell",
-        "site": "https://www.reddit.com/r/OneOrangeBraincell/",
-        "kind": "meme_api",
-        "subreddit": "OneOrangeBraincell",
-        "count": 15,
-        "minUps": 50,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "animalitos",
-        "baseWeight": 84,
-        "maxItems": 14,
-    },
-    {
-        "id": "catmemes",
-        "name": "r/catmemes",
-        "site": "https://www.reddit.com/r/catmemes/",
-        "kind": "meme_api",
-        "subreddit": "catmemes",
-        "count": 15,
-        "minUps": 20,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "animalitos",
-        "baseWeight": 82,
-        "maxItems": 14,
-    },
-    {
-        "id": "dogmemes",
-        "name": "r/dogmemes",
-        "site": "https://www.reddit.com/r/dogmemes/",
-        "kind": "meme_api",
-        "subreddit": "dogmemes",
-        "count": 15,
-        "minUps": 20,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "animalitos",
-        "baseWeight": 82,
-        "maxItems": 14,
-    },
-    {
-        "id": "gaming",
-        "name": "r/gaming",
-        "site": "https://www.reddit.com/r/gaming/",
-        "kind": "meme_api",
-        "subreddit": "gaming",
-        "count": 15,
-        "minUps": 50,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "gamer",
-        "baseWeight": 80,
-        "maxItems": 14,
-    },
-    {
-        "id": "pcmasterrace",
-        "name": "r/pcmasterrace",
-        "site": "https://www.reddit.com/r/pcmasterrace/",
-        "kind": "meme_api",
-        "subreddit": "pcmasterrace",
-        "count": 15,
-        "minUps": 30,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "gamer",
-        "baseWeight": 78,
-        "maxItems": 12,
-    },
-    {
-        "id": "comics",
-        "name": "r/comics",
-        "site": "https://www.reddit.com/r/comics/",
-        "kind": "meme_api",
-        "subreddit": "comics",
-        "count": 15,
-        "minUps": 50,
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "vinetas",
-        "baseWeight": 82,
-        "maxItems": 14,
-    },
-    {
-        "id": "lemmy-memes",
-        "name": "Lemmy c/memes",
-        "site": "https://lemmy.world/c/memes",
-        "kind": "lemmy",
-        "community": "memes",
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "dank",
-        "baseWeight": 80,
-        "maxItems": 16,
-    },
-    {
-        "id": "lemmy-animals",
-        "name": "Lemmy c/animals",
-        "site": "https://lemmy.world/c/animals",
-        "kind": "lemmy",
-        "community": "animals",
-        "region": "global",
-        "lang": "en",
-        "defaultCategory": "animalitos",
-        "baseWeight": 78,
-        "maxItems": 14,
+        "maxItems": 24,
     },
 ]
 
@@ -565,6 +282,34 @@ NOISE_RULES = [
             r"\bfar[aá]ndula\b",
             r"\bgran hermano\b",
             r"\breality\b",
+        ],
+    ),
+    (
+        "Fuentes / Modismos de España",
+        [
+            r"memondo\.com",
+            r"cuantocabron",
+            r"cuantarazon",
+            r"vistoenlasredes",
+            r"ascodevida",
+            r"memedeportes",
+            r"spanishmeme",
+            r"forocoches",
+            r"\bvosotr[oa]s\b",
+            r"\bos juro\b",
+            r"\bmir[eé]is\b",
+            r"\bquer[eé]is\b",
+            r"\bpod[eé]is\b",
+            r"\bten[eé]is\b",
+            r"\bsab[eé]is\b",
+            r"\best[aá]is\b",
+            r"\bhab[eé]is\b",
+            r"\bsois\b",
+            r"\bgilipollas\b",
+            r"\bchaval(?:es|a|as)?\b",
+            r"\bcojones\b",
+            r"\bflipo\b",
+            r"\bjoder\b",
         ],
     ),
 ]
@@ -825,9 +570,21 @@ def fetch_jaidefinichon(src):
                     if not existing["pub"] and pub:
                         existing["pub"] = pub
 
-    page_urls = ["https://jaidefinichon.com/"] + [
-        f"https://jaidefinichon.com/page/{p}/" for p in range(2, 6)
-    ]
+    page_urls = (
+        ["https://jaidefinichon.com/"]
+        + [f"https://jaidefinichon.com/page/{p}/" for p in range(2, 13)]
+        + [
+            f"https://jaidefinichon.com/categoria/{slug}/"
+            for slug in (
+                "chilensis",
+                "dankmemes",
+                "curseadas",
+                "animalitosbb",
+                "sinsons",
+                "videojuegos",
+            )
+        ]
+    )
 
     def fetch_page_html(url):
         try:
@@ -835,7 +592,7 @@ def fetch_jaidefinichon(src):
         except Exception:
             return ""
 
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         pages_html = list(pool.map(fetch_page_html, page_urls))
 
     seen_links = set()
@@ -1032,20 +789,26 @@ def fetch_meme_api(src):
     return items
 
 
-def fetch_memondo_rss(src):
-    raw = http_get(src["url"], timeout=9)
-    root = ET.fromstring(raw)
+def fetch_wp_json(src):
+    raw = http_get(src["url"], timeout=10)
+    posts = json.loads(raw.decode("utf-8", errors="replace"))
+    if not isinstance(posts, list):
+        return []
     items = []
-    for node in root.findall(".//item"):
-        title = clean_title(node.findtext("title") or "")
-        link = clean_display_url(node.findtext("link") or src["site"])
-        pub_at = parse_rfc_or_iso_date(node.findtext("pubDate"))
-        desc = node.findtext("description") or ""
-        img_match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', desc, re.IGNORECASE)
-        if not img_match:
+    for p in posts:
+        if not isinstance(p, dict):
             continue
-        media_url = clean_display_url(img_match.group(1))
-        if not is_valid_visual_url(media_url, allow_video=False):
+        title = clean_title((p.get("title") or {}).get("rendered") or "")
+        link = clean_display_url(p.get("link") or src["site"])
+        pub_at = parse_rfc_or_iso_date(p.get("date_gmt") or p.get("date"))
+        content_html = (p.get("content") or {}).get("rendered") or ""
+        media_url = None
+        for cand_raw in re.findall(r'<img[^>]+src=["\']([^"\']+)["\']', content_html, re.IGNORECASE):
+            cand = clean_display_url(cand_raw)
+            if is_valid_visual_url(cand, allow_video=False):
+                media_url = cand
+                break
+        if not media_url:
             continue
         media_type = infer_media_type(media_url)
         if not media_type:
@@ -1078,154 +841,6 @@ def fetch_memondo_rss(src):
     return items
 
 
-def fetch_9gag(src):
-    group = src["group"]
-    base_url = f"https://9gag.com/v1/group-posts/group/{group}/type/hot"
-    pages = []
-
-    raw1 = http_get(base_url, timeout=9)
-    data1 = json.loads(raw1.decode("utf-8", errors="replace")).get("data", {})
-    pages.extend(data1.get("posts", []))
-
-    next_cursor = data1.get("nextCursor")
-    if next_cursor:
-        try:
-            raw2 = http_get(f"{base_url}?{next_cursor}", timeout=9)
-            data2 = json.loads(raw2.decode("utf-8", errors="replace")).get("data", {})
-            pages.extend(data2.get("posts", []))
-        except Exception:
-            pass
-
-    items = []
-    seen_ids = set()
-    for p in pages:
-        if p.get("nsfw") or p.get("promoted"):
-            continue
-        ptype = p.get("type")
-        if ptype not in ("Photo", "Animated"):
-            continue
-
-        images = p.get("images") or {}
-        poster_url = clean_display_url(
-            (images.get("image700") or {}).get("url")
-            or (images.get("image460") or {}).get("url")
-            or ""
-        )
-        video_info = images.get("image460sv") or {}
-        video_url = clean_display_url(video_info.get("url") or "")
-
-        if ptype == "Animated":
-            if not is_valid_visual_url(video_url, allow_video=True):
-                continue
-            media_type = "video"
-            primary_url = video_url
-            has_audio = bool(video_info.get("hasAudio"))
-        else:
-            if not is_valid_visual_url(poster_url, allow_video=False):
-                continue
-            media_type = infer_media_type(poster_url) or "image"
-            primary_url = poster_url
-            video_url = None
-            has_audio = False
-
-        canonical_url = canonicalize_media_url(primary_url)
-        item_id = make_item_id(src["id"], canonical_url)
-        if item_id in seen_ids:
-            continue
-        seen_ids.add(item_id)
-
-        ts = p.get("creationTs")
-        pub_at = None
-        if isinstance(ts, (int, float)) and ts > 0:
-            # Clamp slightly anomalous future timestamps to current time
-            now_ts = datetime.now(timezone.utc).timestamp()
-            safe_ts = min(float(ts), now_ts)
-            pub_at = datetime.fromtimestamp(safe_ts, tz=timezone.utc).isoformat()
-
-        title = clean_title(p.get("title") or "")
-        post_url = clean_display_url(p.get("url") or src["site"])
-        if post_url.startswith("http://9gag.com"):
-            post_url = "https://" + post_url[len("http://"):]
-        tags = [
-            t.get("key")
-            for t in (p.get("tags") or [])
-            if isinstance(t, dict) and t.get("key")
-        ]
-
-        items.append(
-            {
-                "id": item_id,
-                "title": title,
-                "mediaType": media_type,
-                "mediaUrl": poster_url or primary_url,
-                "videoUrl": video_url,
-                "hasAudio": has_audio,
-                "canonicalMediaUrl": canonical_url,
-                "postUrl": post_url,
-                "sourceId": src["id"],
-                "sourceName": src["name"],
-                "sourceSite": src["site"],
-                "region": src["region"],
-                "lang": src["lang"],
-                "category": "clips" if media_type == "video" else src["defaultCategory"],
-                "tags": tags[:4],
-                "publishedAt": pub_at,
-                "hasNativeTimestamp": bool(pub_at),
-                "baseWeight": src["baseWeight"],
-            }
-        )
-        if len(items) >= src["maxItems"]:
-            break
-    return items
-
-
-def fetch_lemmy(src):
-    comm = src["community"]
-    url = f"https://lemmy.world/api/v3/post/list?community_name={comm}&sort=Hot&limit=25"
-    raw = http_get(url, timeout=9)
-    data = json.loads(raw.decode("utf-8", errors="replace"))
-    items = []
-    for entry in data.get("posts", []):
-        post = entry.get("post") or {}
-        if post.get("nsfw") or post.get("deleted") or post.get("removed"):
-            continue
-        media_url = clean_display_url(post.get("url") or "")
-        if not is_valid_visual_url(media_url, allow_video=False):
-            continue
-        media_type = infer_media_type(media_url)
-        if not media_type:
-            continue
-        canonical_url = canonicalize_media_url(media_url)
-        pub_at = parse_rfc_or_iso_date(post.get("published"))
-        title = clean_title(post.get("name") or "")
-        post_url = clean_display_url(post.get("ap_id") or src["site"])
-        items.append(
-            {
-                "id": make_item_id(src["id"], canonical_url),
-                "title": title,
-                "mediaType": media_type,
-                "mediaUrl": media_url,
-                "videoUrl": None,
-                "hasAudio": False,
-                "canonicalMediaUrl": canonical_url,
-                "postUrl": post_url,
-                "sourceId": src["id"],
-                "sourceName": src["name"],
-                "sourceSite": src["site"],
-                "region": src["region"],
-                "lang": src["lang"],
-                "category": src["defaultCategory"],
-                "tags": [f"c/{comm}"],
-                "publishedAt": pub_at,
-                "hasNativeTimestamp": bool(pub_at),
-                "baseWeight": src["baseWeight"],
-            }
-        )
-        if len(items) >= src["maxItems"]:
-            break
-    return items
-
-
 def fetch_source(src):
     kind = src["kind"]
     try:
@@ -1233,12 +848,8 @@ def fetch_source(src):
             raw_items = fetch_jaidefinichon(src)
         elif kind == "meme_api":
             raw_items = fetch_meme_api(src)
-        elif kind == "memondo_rss":
-            raw_items = fetch_memondo_rss(src)
-        elif kind == "9gag":
-            raw_items = fetch_9gag(src)
-        elif kind == "lemmy":
-            raw_items = fetch_lemmy(src)
+        elif kind == "wp_json":
+            raw_items = fetch_wp_json(src)
         else:
             raw_items = []
         return src, raw_items, None
@@ -1383,7 +994,9 @@ def main():
         src_blocked = 0
         for idx, item in enumerate(raw_items):
             is_noise, reason, group = check_noise(
-                item.get("title", ""), item.get("tags", []), item.get("postUrl", "")
+                item.get("title", ""),
+                item.get("tags", []),
+                f"{item.get('postUrl', '')} {item.get('mediaUrl', '')}",
             )
             if is_noise:
                 total_blocked += 1
@@ -1440,10 +1053,15 @@ def main():
         )
 
     # Fusionar ítems frescos + archivo existente (< MAX_ARCHIVE_AGE_DAYS)
+    active_source_ids = {s["id"] for s in HUMOR_SOURCES}
     merged_by_media = {}
     seen_ids = set()
 
     def try_add(item, max_age_days):
+        if item.get("sourceId") not in active_source_ids:
+            return False
+        if item.get("region") != "chile":
+            return False
         cmedia = item.get("canonicalMediaUrl") or canonicalize_media_url(
             item.get("videoUrl") or item.get("mediaUrl") or ""
         )
@@ -1452,7 +1070,9 @@ def main():
         if cmedia in merged_by_media or item.get("id") in seen_ids:
             return False
         is_noise, _, _ = check_noise(
-            item.get("title", ""), item.get("tags", []), item.get("postUrl", "")
+            item.get("title", ""),
+            item.get("tags", []),
+            f"{item.get('postUrl', '')} {item.get('mediaUrl', '')}",
         )
         if is_noise:
             return False

@@ -55,14 +55,25 @@ const BASE_NOISE_GROUPS = [
       /\bdiputad[oa]s?\b/i, /\bsenador(?:es|a|as)?\b/i, /\belecciones\b/i,
       /\bfar[aá]ndula\b/i, /\bgran hermano\b/i
     ]
+  },
+  {
+    name: "Fuentes / Modismos de España",
+    patterns: [
+      /memondo\.com/i, /cuantocabron/i, /cuantarazon/i, /vistoenlasredes/i,
+      /ascodevida/i, /memedeportes/i, /spanishmeme/i, /forocoches/i,
+      /\bvosotr[oa]s\b/i, /\bos juro\b/i, /\bmir[eé]is\b/i, /\bquer[eé]is\b/i,
+      /\bpod[eé]is\b/i, /\bten[eé]is\b/i, /\bsab[eé]is\b/i, /\best[aá]is\b/i,
+      /\bhab[eé]is\b/i, /\bsois\b/i, /\bgilipollas\b/i, /\bchaval(?:es|a|as)?\b/i,
+      /\bcojones\b/i, /\bflipo\b/i, /\bjoder\b/i
+    ]
   }
 ];
 
 const MAIN_FILTERS = [
   { id: "unseen", label: "Sin ver", icon: "✨" },
-  { id: "chile_latam", label: "Chile & LatAm", icon: "🇨🇱" },
-  { id: "clips_gifs", label: "Clips & GIFs", icon: "🎬" },
-  { id: "all", label: "Todo", icon: "🌎" },
+  { id: "jaidefinichon", label: "Jaidefinichon", icon: "🔥" },
+  { id: "comunidades_cl", label: "Comunidades CL", icon: "🇨🇱" },
+  { id: "all", label: "Todo", icon: "🎯" },
   { id: "saved", label: "Guardados", icon: "🔖" },
   { id: "seen", label: "Vistos", icon: "👁️" }
 ];
@@ -75,7 +86,6 @@ const CATEGORY_FILTERS = [
   { id: "animalitos", label: "Animalitos", icon: "🐱" },
   { id: "simpsons", label: "Los Simpsons", icon: "🍩" },
   { id: "gamer", label: "Pro Gamer", icon: "🎮" },
-  { id: "redes", label: "Redes & Carteles", icon: "💬" },
   { id: "vinetas", label: "Viñetas", icon: "✏️" }
 ];
 
@@ -87,35 +97,14 @@ CATEGORY_META.clips = "🎬 Clips";
 const SOURCE_BADGES = {
   jaidefinichon: "🔥",
   yo_ctm: "🇨🇱",
+  malaimagen: "✏️",
   dylantero: "🕶️",
-  dankgentina: "🧉",
-  "2latinoforyou": "🌎",
-  cuantocabron: "😈",
-  cuantarazon: "🧠",
-  vistoenlasredes: "💬",
-  memesenespanol: "🎭",
-  spanishmeme: "🇪🇸",
-  beelcitosmemes: "⚡",
-  maau: "🌮",
-  latinopeopletwitter: "🦜",
-  "9gag-video": "🎬",
-  "9gag-funny": "😂",
-  "9gag-meme": "🗿",
-  dankmemes: "💀",
-  shitposting: "📡",
-  blursedimages: "👁️",
-  cursedimages: "🕸️",
-  simpsonsshitposting: "🍩",
-  thesimpsons: "📺",
-  meow_irl: "🐱",
-  oneorangebraincell: "🍊",
-  catmemes: "😹",
-  dogmemes: "🐶",
-  gaming: "🎮",
-  pcmasterrace: "🖥️",
-  comics: "✏️",
-  "lemmy-memes": "🍋",
-  "lemmy-animals": "🐾"
+  aradiroff: "🐸",
+  memeschile: "🎭",
+  aweonasogang: "🤡",
+  moaigreddit: "🗿",
+  "31minutos": "📺",
+  chileshitposting: "👁️"
 };
 
 function readJsonStorage(key, fallback) {
@@ -236,7 +225,7 @@ function updateThemeButton() {
 }
 
 function checkNoiseClient(item) {
-  const blob = `${item.title || ""} ${(item.tags || []).join(" ")} ${item.sourceName || ""}`.trim();
+  const blob = `${item.title || ""} ${(item.tags || []).join(" ")} ${item.sourceName || ""} ${item.postUrl || ""} ${item.mediaUrl || ""}`.trim();
   if (!blob) return { blocked: false };
 
   for (const group of BASE_NOISE_GROUPS) {
@@ -343,10 +332,10 @@ function matchesMainFilter(item, filterId) {
   switch (filterId) {
     case "unseen":
       return !state.seenIds.has(item.id) || state.sessionSeenIds.has(item.id);
-    case "chile_latam":
-      return item.region === "chile" || item.region === "latam" || item.region === "es";
-    case "clips_gifs":
-      return item.mediaType === "video" || item.mediaType === "gif" || item.category === "clips";
+    case "jaidefinichon":
+      return item.sourceId === "jaidefinichon";
+    case "comunidades_cl":
+      return item.sourceId !== "jaidefinichon";
     case "saved":
       return state.savedIds.has(item.id);
     case "seen":
@@ -1156,7 +1145,7 @@ function openSourcesModal() {
     summaryPill.textContent = `${activeCount}/${state.sources.length} activas`;
   }
 
-  const regionLabels = { chile: "🇨🇱 Chile", latam: "🌎 LatAm", es: "🇪🇸 Español", global: "🌍 Global" };
+  const regionLabels = { chile: "🇨🇱 Chile" };
 
   if (gridEl) {
     gridEl.innerHTML = state.sources
